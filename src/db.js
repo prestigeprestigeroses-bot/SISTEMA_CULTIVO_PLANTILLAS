@@ -209,6 +209,36 @@ async function getInventory(farmId, templateKey, year, month) {
   return { data: blankInventory(), saved: false };
 }
 
+async function getFarmInventories(farmId, farmCode, year, month) {
+  const keys = Object.keys(templates).filter((key) => templates[key].farmCode === farmCode);
+  if (!pool) {
+    return Promise.all(keys.map(async (key) => ({ key, ...await getInventory(farmId, key, year, month) })));
+  }
+  const previousYear = month === 1 ? year - 1 : year;
+  const previousMonth = month === 1 ? 12 : month - 1;
+  const canCarry = keys.some((key) => inventoryCarriesOver(templates[key], year, month));
+  const { rows } = await pool.query(`
+    SELECT template_key, inventory_year, inventory_month, payload FROM monthly_inventories
+    WHERE farm_id = $1 AND ((inventory_year = $2 AND inventory_month = $3)
+      ${canCarry ? 'OR (inventory_year = $4 AND inventory_month = $5)' : ''})
+  `, canCarry ? [farmId, year, month, previousYear, previousMonth] : [farmId, year, month]);
+  const current = new Map();
+  const previous = new Map();
+  for (const row of rows) {
+    (Number(row.inventory_year) === year && Number(row.inventory_month) === month ? current : previous)
+      .set(row.template_key, row.payload);
+  }
+  const previousPeriod = `${previousYear}-${String(previousMonth).padStart(2, '0')}`;
+  return keys.map((key) => {
+    if (current.has(key)) return { key, data: current.get(key), saved: true };
+    if (inventoryCarriesOver(templates[key], year, month) && previous.has(key)) {
+      return { key, data: carryInventoryToNewMonth(inventoryTemplate(key, farmCode), previous.get(key)),
+        saved: false, carriedFrom: previousPeriod };
+    }
+    return { key, data: blankInventory(), saved: false };
+  });
+}
+
 async function completeInventorySnapshot(farmId, farmCode, year, month, saved, snapshotDate) {
   for (const [key, source] of Object.entries(templates)) {
     if (source.farmCode !== farmCode || saved.has(key)) continue;
@@ -494,4 +524,4 @@ async function health() {
   return { database: 'postgresql', persistent: true };
 }
 
-module.exports = { migrate, getFarms, getWeek, getWeekWithDefaults, replaceWeek, getHistory, getFieldData, saveFieldData, getInventory, saveInventory, initializeInventoryMonth, getInventorySnapshot, inventoryEntryDate, health };
+module.exports = { migrate, getFarms, getWeek, getWeekWithDefaults, replaceWeek, getHistory, getFieldData, saveFieldData, getInventory, getFarmInventories, saveInventory, initializeInventoryMonth, getInventorySnapshot, inventoryEntryDate, health };

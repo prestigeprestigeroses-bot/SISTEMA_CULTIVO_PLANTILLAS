@@ -61,14 +61,12 @@ function sendWorkbook(res, buffer, filename) {
 }
 
 async function farmInventorySummary(farm, year, month, processedDay = Number(db.inventoryEntryDate().slice(-2))) {
-  const list = [];
-  for (const [key, source] of Object.entries(templates)) {
-    if (source.farmCode !== farm.code) continue;
+  const inventories = await db.getFarmInventories(farm.id, farm.code, year, month);
+  const list = inventories.map(({ key, data, saved }) => {
     const template = inventoryTemplate(key, farm.code);
-    const { data, saved } = await db.getInventory(farm.id, key, year, month);
-    list.push({ key, label: template.label, saved,
-      summary: inventoryMonthSummary(template, data, year, month, { processedDay }) });
-  }
+    return { key, label: template.label, saved,
+      summary: inventoryMonthSummary(template, data, year, month, { processedDay }) };
+  });
   return { farmId: farm.id, year, month, processedDay, inventories: list,
     totalStems: list.reduce((sum, item) => sum + item.summary.stems, 0) };
 }

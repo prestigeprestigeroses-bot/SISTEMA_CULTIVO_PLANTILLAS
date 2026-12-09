@@ -31,6 +31,8 @@ test('el mes nuevo conserva todas las casillas en su mismo día y sección', asy
   assert.equal(inherited.carriedFrom, '2047-01');
   assert.deepEqual(inherited.data.bulk, data.bulk);
   assert.deepEqual(inherited.data.guard, data.guard);
+  assert.deepEqual((await db.getFarmInventories(2, 'F2', 2047, 2)).map(({ key, saved, carriedFrom }) =>
+    ({ key, saved, carriedFrom })), [{ key: 'p2', saved: false, carriedFrom: '2047-01' }]);
   assert.deepEqual(await db.initializeInventoryMonth(2, 'F2', 2047, 2), [{ key: 'p2', from: '2047-01' }]);
   assert.deepEqual((await db.getInventory(2, 'p2', 2047, 2)).data.bulk, data.bulk);
   assert.deepEqual((await db.getInventory(2, 'p2', 2047, 2)).data.guard, data.guard);
@@ -49,6 +51,11 @@ test('el mes nuevo conserva todas las casillas en su mismo día y sección', asy
   await db.saveInventory(1, 'p1', p1, 2026, 11, own);
   await db.saveInventory(1, 'p1_p2', transfer, 2026, 11, p2Flower);
   assert.deepEqual((await db.getInventory(1, 'p1', 2026, 10)).data, blankInventory());
+  assert.deepEqual((await db.getFarmInventories(1, 'F1', 2026, 12)).map((item) =>
+    ({ key: item.key, data: item.data, saved: item.saved, carriedFrom: item.carriedFrom })), [
+    { key: 'p1', data: own, saved: false, carriedFrom: '2026-11' },
+    { key: 'p1_p2', data: { bulk: p2Flower.bulk }, saved: false, carriedFrom: '2026-11' },
+  ]);
   assert.deepEqual(await db.initializeInventoryMonth(1, 'F1', 2026, 12),
     [{ key: 'p1', from: '2026-11' }, { key: 'p1_p2', from: '2026-11' }]);
   assert.deepEqual((await db.getInventory(1, 'p1', 2026, 12)).data, own);
