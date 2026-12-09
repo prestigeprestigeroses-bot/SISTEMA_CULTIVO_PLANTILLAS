@@ -292,8 +292,8 @@
       renderTabs();
       renderEditor();
       ui.save.disabled = model.historical;
-      ui.export.disabled = model.historical;
-      ui.farmExport.disabled = model.historical;
+      ui.export.disabled = model.historical && !model.snapshot?.saved;
+      ui.farmExport.disabled = model.historical && !model.snapshot?.saved;
       renderSaveState();
       await loadFarmSummary();
     } catch (error) {
@@ -463,9 +463,10 @@
     if (!model.template) return;
     if (model.dirty && window.authApp?.canEdit('inventory') && !(await save())) return;
     const { year, month } = period();
-    window.location.href = allFarm
+    const url = allFarm
       ? `/api/reports/inventory-summary/${model.farmId}/${year}/${month}.xlsx`
       : `/api/reports/inventory/${model.farmId}/${model.key}/${year}/${month}.xlsx`;
+    window.location.href = `${url}${model.historical ? `?date=${encodeURIComponent(model.date)}` : ''}`;
     showToast('Preparando archivo Excel…');
   }
   ui.export.addEventListener('click', () => exportInventory(false));

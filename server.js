@@ -48,6 +48,16 @@ function validateInventoryPeriod(yearValue, monthValue) {
   return { year, month };
 }
 
+function validateInventoryDate(value, year, month) {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) throw new Error('Fecha de inventario inválida');
+  const parsed = new Date(`${value}T00:00:00Z`);
+  if (Number.isNaN(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== value ||
+    !value.startsWith(`${year}-${String(month).padStart(2, '0')}-`)) {
+    throw new Error('Fecha de inventario inválida');
+  }
+  return value;
+}
+
 async function farmById(farmId) {
   const farm = (await db.getFarms()).find((item) => Number(item.id) === farmId);
   if (!farm) throw new Error('Finca inválida');
@@ -128,11 +138,7 @@ app.get('/api/inventory/summary/:farmId/:year/:month', auth.requireRole('posthar
 app.get('/api/inventory/snapshot/:farmId/:year/:month/:date', auth.requireRole('postharvest', 'viewer'), asyncRoute(async (req, res) => {
   const farm = await farmById(validateFarmId(req.params.farmId));
   const { year, month } = validateInventoryPeriod(req.params.year, req.params.month);
-  const date = req.params.date;
-  const parsed = /^\d{4}-\d{2}-\d{2}$/.test(date) ? new Date(`${date}T00:00:00Z`) : null;
-  if (!parsed || Number.isNaN(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== date) {
-    throw new Error('Fecha de registro inválida');
-  }
+  const date = validateInventoryDate(req.params.date, year, month);
   res.json(await db.getInventorySnapshot(farm.id, year, month, date));
 }));
 
@@ -210,19 +216,37 @@ app.get('/api/reports/inventory/:farmId/:templateKey/:year/:month.xlsx', auth.re
   const farm = await farmById(validateFarmId(req.params.farmId));
   const { year, month } = validateInventoryPeriod(req.params.year, req.params.month);
   const template = inventoryTemplate(req.params.templateKey, farm.code);
-  const { data } = await db.getInventory(farm.id, req.params.templateKey, year, month);
+  const date = req.query.date === undefined ? null : validateInventoryDate(req.query.date, year, month);
+  const snapshot = date ? await db.getInventorySnapshot(farm.id, year, month, date) : null;
+  if (date && !snapshot.saved) return res.status(404).json({ error: 'No hay inventario guardado para esa fecha' });
+  const data = snapshot
+    ? snapshot.inventories.find((item) => item.key === req.params.templateKey)?.data
+    : (await db.getInventory(farm.id, req.params.templateKey, year, month)).data;
+  if (!data) return res.status(404).json({ error: 'No hay inventario guardado para esa fecha' });
+  const recordedDate = snapshot?.recordedDate || db.inventoryEntryDate();
   const buffer = await buildInventoryWorkbook({ farm, template, year, month, data,
-    processedDay: Number(db.inventoryEntryDate().slice(-2)) });
-  sendWorkbook(res, buffer, `Inventario_${farm.code}_${req.params.templateKey}_${year}_${String(month).padStart(2, '0')}.xlsx`);
+    processedDay: Number(recordedDate.slice(-2)) });
+  sendWorkbook(res, buffer, `Inventario_${farm.code}_${req.params.templateKey}_${recordedDate}.xlsx`);
 }));
 
 app.get('/api/reports/inventory-summary/:farmId/:year/:month.xlsx', auth.requireRole('postharvest', 'viewer'), asyncRoute(async (req, res) => {
   const farm = await farmById(validateFarmId(req.params.farmId));
   const { year, month } = validateInventoryPeriod(req.params.year, req.params.month);
-  const result = await farmInventorySummary(farm, year, month);
+  const date = req.query.date === undefined ? null : validateInventoryDate(req.query.date, year, month);
+  const snapshot = date ? await db.getInventorySnapshot(farm.id, year, month, date) : null;
+  if (date && !snapshot.saved) return res.status(404).json({ error: 'No hay inventario guardado para esa fecha' });
+  const processedDay = snapshot ? Number(snapshot.recordedDate.slice(-2)) : Number(db.inventoryEntryDate().slice(-2));
+  const result = snapshot ? {
+    inventories: snapshot.inventories.map((item) => {
+      const template = inventoryTemplate(item.key, farm.code);
+      return { key: item.key, label: template.label,
+        summary: inventoryMonthSummary(template, item.data, year, month, { processedDay }) };
+    }),
+    processedDay,
+  } : await farmInventorySummary(farm, year, month, processedDay);
   const buffer = await buildFarmInventoryWorkbook({ farm, year, month,
     summaries: result.inventories, processedDay: result.processedDay });
-  sendWorkbook(res, buffer, `Total_inventarios_${farm.code}_${year}_${String(month).padStart(2, '0')}.xlsx`);
+  sendWorkbook(res, buffer, `Total_inventarios_${farm.code}_${snapshot?.recordedDate || `${year}-${String(month).padStart(2, '0')}`}.xlsx`);
 }));
 
 app.get('*', (_req, res) => res.sendFile(path.join(__dirname, 'public', 'index.html')));
