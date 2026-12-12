@@ -183,8 +183,16 @@ body.role-viewer #saveButton, body.role-viewer #saveSheetButton, body.role-viewe
 .reports-external { border-style: dashed; }
 .external-farm + .external-farm { margin-top: 24px; padding-top: 18px; border-top: 1px solid var(--line); }
 .external-farm h3 { margin: 0 0 10px; color: var(--forest-900); font-size: 17px; }
+.external-farm h4 { margin: 17px 0 9px; color: var(--forest-900); font-size: 14px; }
 .external-stages { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 12px; font-size: 12px; }
 .external-stages span { padding: 6px 9px; border-radius: 7px; background: var(--leaf-pale); }
+.reports-pivot th, .reports-pivot td { min-width: 92px; text-align: right; }
+.reports-pivot th:first-child { min-width: 145px; text-align: left; }
+.reports-pivot th:nth-child(2), .reports-pivot td:nth-child(2) { min-width: 75px; text-align: left; }
+.reports-pivot-variety { background: #dceeb1; font-weight: 800; }
+.reports-pivot-block th { font-weight: 500; }
+.reports-pivot-block td:nth-child(2) { background: #fff2cf; font-weight: 800; }
+.reports-pivot tfoot th, .reports-pivot tfoot td { background: var(--forest-800); color: #fff; font-weight: 800; }
 .reports-view [hidden] { display: none !important; }
 @media (max-width: 760px) {
   .reports-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }

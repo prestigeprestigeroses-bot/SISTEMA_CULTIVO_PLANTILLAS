@@ -39,7 +39,48 @@
     field('reportsLock').hidden = !value;
   }
 
-  function renderFarm(item) {
+  function monthsInRange(from, to) {
+    const months = [];
+    let [year, month] = from.slice(0, 7).split('-').map(Number);
+    const end = to.slice(0, 7);
+    while (`${year}-${String(month).padStart(2, '0')}` <= end) {
+      months.push(`${year}-${String(month).padStart(2, '0')}`);
+      month += 1;
+      if (month > 12) { month = 1; year += 1; }
+    }
+    return months;
+  }
+
+  function renderPivot(item, months) {
+    const groups = new Map();
+    const monthTotals = Object.fromEntries(months.map((month) => [month, 0]));
+    for (const entry of item.monthly) {
+      if (!groups.has(entry.variety)) groups.set(entry.variety, new Map());
+      const blocks = groups.get(entry.variety);
+      if (!blocks.has(entry.block)) blocks.set(entry.block, {});
+      blocks.get(entry.block)[entry.month] = entry.stems;
+      if (entry.month in monthTotals) monthTotals[entry.month] += entry.stems;
+    }
+    const cells = (counts) => months.map((month) => `<td>${format(counts[month] || 0)}</td>`).join('');
+    const monthHeaders = months.map((month) => {
+      const label = new Intl.DateTimeFormat('es-CO', { month: 'short', year: 'numeric', timeZone: 'UTC' })
+        .format(new Date(`${month}-01T00:00:00Z`));
+      return `<th>${escape(label)}</th>`;
+    }).join('');
+    const body = [...groups.entries()].sort(([a], [b]) => a.localeCompare(b, 'es')).map(([variety, blocks]) => {
+      const varietyCounts = Object.fromEntries(months.map((month) => [month,
+        [...blocks.values()].reduce((sum, values) => sum + (values[month] || 0), 0)]));
+      const blockRows = [...blocks.entries()].sort(([a], [b]) => a.localeCompare(b, 'es', { numeric: true }))
+        .map(([block, values]) => `<tr class="reports-pivot-block"><th>${escape(variety)}</th><td>${escape(block)}</td>${cells(values)}<td>${format(Object.values(values).reduce((sum, value) => sum + value, 0))}</td></tr>`).join('');
+      return `<tr class="reports-pivot-variety"><th>${escape(variety)}</th><td>Todos</td>${cells(varietyCounts)}<td>${format(Object.values(varietyCounts).reduce((sum, value) => sum + value, 0))}</td></tr>${blockRows}`;
+    }).join('');
+    return `<h4>Producción mensual por variedad y bloque</h4><div class="reports-table-wrap reports-pivot-wrap">
+      <table class="reports-table reports-pivot"><thead><tr><th>Variedad</th><th>Bloque</th>${monthHeaders}<th>Total</th></tr></thead>
+      <tbody>${body || `<tr><td colspan="${months.length + 3}">No hay registros con estos filtros.</td></tr>`}</tbody>
+      <tfoot><tr><th>Total</th><td></td>${cells(monthTotals)}<td>${format(item.stems)}</td></tr></tfoot></table></div>`;
+  }
+
+  function renderFarm(item, months) {
     const title = item.farmCode === 'F1' ? 'P1' : 'P2';
     if (!item.configured) return `<article class="external-farm"><h3>${title}</h3><p>Falta EXTERNAL_${title}_DATABASE_URL en el servicio web de Railway.</p></article>`;
     if (item.error || item.skipped) return `<article class="external-farm"><h3>${title}</h3><p>${escape(item.error || item.message)}</p></article>`;
@@ -51,6 +92,8 @@
       : `<tr><td colspan="${farmColumns.length}">No hay registros con estos filtros.</td></tr>`;
     return `<article class="external-farm"><h3>${title} · ${format(item.stems)} tallos · ${format(item.records)} registros</h3>
       <div class="external-stages">${stages}</div>
+      ${renderPivot(item, months)}
+      <h4>Registros individuales</h4>
       <div class="reports-table-wrap"><table class="reports-table"><thead><tr>${farmColumns.map(([, label]) =>
         `<th>${label}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div></article>`;
   }
@@ -62,7 +105,13 @@
     field('reportsTotal').textContent = partial ? `${format(report.totals.stems)}*` : format(report.totals.stems);
     field('reportsP1').textContent = displayTotal(result.F1);
     field('reportsP2').textContent = displayTotal(result.F2);
-    field('reportsResults').innerHTML = report.results.map(renderFarm).join('');
+    const months = monthsInRange(report.filters.from, report.filters.to);
+    field('reportsResults').innerHTML = report.results.map((item) => renderFarm(item, months)).join('');
+    const options = (values) => [...new Set(values)].sort((a, b) => a.localeCompare(b, 'es', { numeric: true }))
+      .map((value) => `<option value="${escape(value)}"></option>`).join('');
+    field('reportsBlockOptions').innerHTML = options(report.results.flatMap((item) => item.monthly?.map((row) => row.block) || []));
+    field('reportsVarietyOptions').innerHTML = options(report.results.flatMap((item) => item.monthly?.map((row) => row.variety) || []));
+    field('reportsStageOptions').innerHTML = options(report.results.flatMap((item) => item.stages?.map((row) => row.stage) || []));
     const pages = Math.max(1, ...report.results.map((item) => item.pages || 1));
     field('reportsPrevious').disabled = page <= 1;
     field('reportsNext').disabled = page >= pages;

@@ -68,17 +68,26 @@ function createExternalProduction({ urls = {}, timeZone = 'America/Bogota', Pool
     const stageSql = `SELECT COALESCE(etapa, 'Sin etapa') AS stage, COUNT(*)::int AS records,
       COALESCE(SUM(COALESCE(tallos, 0)), 0)::bigint AS stems
       FROM public.registros WHERE ${where} GROUP BY etapa ORDER BY stage`;
+    const monthlySql = `SELECT TO_CHAR(created_at AT TIME ZONE $3, 'YYYY-MM') AS month,
+      COALESCE(NULLIF(UPPER(TRIM(variedad)), ''), 'SIN VARIEDAD') AS variety,
+      COALESCE(bloque::text, 'SIN BLOQUE') AS block,
+      COALESCE(SUM(COALESCE(tallos, 0)), 0)::bigint AS stems
+      FROM public.registros WHERE ${where}
+      GROUP BY 1, 2, 3 ORDER BY variety, block, month`;
     const pageValues = [...values, PAGE_SIZE, (filters.page - 1) * PAGE_SIZE];
     const rowsSql = `SELECT barcode, tipo, serial, variedad, bloque::text AS bloque, tamano, tallos,
       created_at, etapa, form_id, form, barcode_origen, es_reregistro, viaje${farmCode === 'F1' ? ', solicitud_escaneo' : ''}
       FROM public.registros WHERE ${where} ORDER BY created_at DESC, barcode DESC
       LIMIT $${values.length + 1} OFFSET $${values.length + 2}`;
-    const [totalsResult, stagesResult, rowsResult] = await Promise.all([
-      pool.query(totalsSql, values), pool.query(stageSql, values), pool.query(rowsSql, pageValues),
+    const [totalsResult, stagesResult, monthlyResult, rowsResult] = await Promise.all([
+      pool.query(totalsSql, values), pool.query(stageSql, values),
+      pool.query(monthlySql, values), pool.query(rowsSql, pageValues),
     ]);
     const records = Number(totalsResult.rows[0].records);
     return { farmCode, configured: true, records, stems: Number(totalsResult.rows[0].stems),
       stages: stagesResult.rows.map((row) => ({ stage: row.stage, records: Number(row.records), stems: Number(row.stems) })),
+      monthly: monthlyResult.rows.map((row) => ({ month: row.month, variety: row.variety,
+        block: row.block, stems: Number(row.stems) })),
       rows: rowsResult.rows, pages: Math.max(1, Math.ceil(records / PAGE_SIZE)) };
   }
 
