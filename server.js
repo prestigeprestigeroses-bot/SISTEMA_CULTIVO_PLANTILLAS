@@ -10,7 +10,6 @@ const { templates, inventoryTemplate, normalizeInventory, inventoryMonthSummary 
 const { buildFieldWorkbook, buildInventoryWorkbook, buildFarmInventoryWorkbook } = require('./src/reports');
 const { createAuth } = require('./src/auth');
 const { createReportsAuth } = require('./src/reports-auth');
-const { buildGeneralReport, validateGeneralReportFilters } = require('./src/general-reports');
 const { createExternalProduction, validateExternalFilters } = require('./src/external-production');
 
 const app = express();
@@ -109,11 +108,6 @@ app.get('/api/general-reports/session', auth.requireRole('viewer'), (req, res) =
     unlocked: reportsAuth.unlocked(req) }));
 app.post('/api/general-reports/unlock', auth.requireRole('viewer'), reportsAuth.unlock);
 app.post('/api/general-reports/lock', auth.requireRole('viewer'), reportsAuth.lock);
-app.get('/api/general-reports/production', auth.requireRole('viewer'), reportsAuth.requireUnlocked, asyncRoute(async (req, res) => {
-  const filters = validateGeneralReportFilters(req.query);
-  const rows = await db.getProductionRows(filters.from, filters.to);
-  res.json(buildGeneralReport(rows, filters));
-}));
 app.get('/api/general-reports/external-production', auth.requireRole('viewer'), reportsAuth.requireUnlocked, asyncRoute(async (req, res) => {
   const filters = validateExternalFilters(req.query);
   res.json(await externalProduction.report(filters));
