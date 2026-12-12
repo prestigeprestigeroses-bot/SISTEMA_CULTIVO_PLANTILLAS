@@ -1,6 +1,7 @@
 const { Pool } = require('pg');
 const { defaultRecordsForFarm, templateRowsForFarm, P1_ROWS, P1_WEEKLY_TARGETS } = require('./defaults');
 const { blankFieldData, normalizeFieldData } = require('./field-data');
+const { isoWeekStart } = require('./week');
 const { templates, inventoryTemplate, inventoryCarriesOver, carryInventoryToNewMonth, blankInventory, normalizeInventory, inventoryMonthSummary } = require('./inventory');
 
 const connectionString = process.env.DATABASE_URL;
@@ -69,6 +70,9 @@ async function migrate() {
 
     CREATE INDEX IF NOT EXISTS idx_weekly_records_lookup
       ON weekly_records (farm_id, week_year, week_number);
+
+    CREATE INDEX IF NOT EXISTS idx_weekly_records_week_start
+      ON weekly_records (week_start);
 
     CREATE TABLE IF NOT EXISTS daily_values (
       id BIGSERIAL PRIMARY KEY,
@@ -417,6 +421,49 @@ async function getWeek(farmId, year, week) {
   return [...records.values()];
 }
 
+async function getProductionRows(from, to) {
+  if (!pool) {
+    const rows = [];
+    for (const [key, records] of memory.weeks) {
+      const [farmId, year, week] = key.split(':').map(Number);
+      const farm = memory.farms.find((item) => item.id === farmId);
+      const monday = new Date(`${isoWeekStart(year, week)}T00:00:00Z`);
+      for (const record of records) {
+        record.days.forEach((day, index) => {
+          const date = new Date(monday.getTime() + index * 86400000).toISOString().slice(0, 10);
+          if (date < from || date > to) return;
+          rows.push({ date, farmCode: farm.code, farmName: farm.name,
+            recordId: String(record.id), weekYear: year, weekNumber: week,
+            production: Number(record.production), block: record.block, variety: record.variety,
+            projected: Number(day.projected), actual: Number(day.actual),
+            arrangements: Number(record.arrangements), weeklyTarget: record.weeklyTarget,
+            notes: record.notes, dayOfWeek: index + 1 });
+        });
+      }
+    }
+    return rows.sort((a, b) => b.date.localeCompare(a.date) || a.farmCode.localeCompare(b.farmCode)
+      || a.block.localeCompare(b.block) || a.variety.localeCompare(b.variety));
+  }
+  const { rows } = await pool.query(`
+    SELECT (wr.week_start + dv.day_of_week - 1)::text AS date,
+      f.code AS farm_code, f.name AS farm_name, wr.id::text AS record_id,
+      wr.week_year, wr.week_number, wr.production, wr.block, wr.variety,
+      dv.projected, dv.actual, wr.arrangements, wr.weekly_target, wr.notes, dv.day_of_week
+    FROM weekly_records wr
+    JOIN farms f ON f.id = wr.farm_id
+    JOIN daily_values dv ON dv.record_id = wr.id
+    WHERE wr.week_start <= $2::date AND wr.week_start + 6 >= $1::date
+      AND wr.week_start + dv.day_of_week - 1 BETWEEN $1::date AND $2::date
+    ORDER BY date DESC, f.code, wr.production, wr.display_order
+  `, [from, to]);
+  return rows.map((row) => ({ date: row.date, farmCode: row.farm_code, farmName: row.farm_name,
+    recordId: row.record_id, weekYear: Number(row.week_year), weekNumber: Number(row.week_number),
+    production: Number(row.production), block: row.block, variety: row.variety,
+    projected: Number(row.projected), actual: Number(row.actual),
+    arrangements: Number(row.arrangements), weeklyTarget: row.weekly_target === null ? null : Number(row.weekly_target),
+    notes: row.notes, dayOfWeek: Number(row.day_of_week) }));
+}
+
 async function replaceWeek({ farmId, year, week, weekStart, records }) {
   const farms = await getFarms();
   const farm = farms.find((item) => Number(item.id) === Number(farmId));
@@ -524,4 +571,4 @@ async function health() {
   return { database: 'postgresql', persistent: true };
 }
 
-module.exports = { migrate, getFarms, getWeek, getWeekWithDefaults, replaceWeek, getHistory, getFieldData, saveFieldData, getInventory, getFarmInventories, saveInventory, initializeInventoryMonth, getInventorySnapshot, inventoryEntryDate, health };
+module.exports = { migrate, getFarms, getWeek, getWeekWithDefaults, getProductionRows, replaceWeek, getHistory, getFieldData, saveFieldData, getInventory, getFarmInventories, saveInventory, initializeInventoryMonth, getInventorySnapshot, inventoryEntryDate, health };

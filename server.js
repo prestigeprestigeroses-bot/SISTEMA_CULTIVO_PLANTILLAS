@@ -9,6 +9,9 @@ const { derivedFieldData } = require('./src/field-data');
 const { templates, inventoryTemplate, normalizeInventory, inventoryMonthSummary } = require('./src/inventory');
 const { buildFieldWorkbook, buildInventoryWorkbook, buildFarmInventoryWorkbook } = require('./src/reports');
 const { createAuth } = require('./src/auth');
+const { createReportsAuth } = require('./src/reports-auth');
+const { buildGeneralReport, validateGeneralReportFilters } = require('./src/general-reports');
+const { createExternalProduction, validateExternalFilters } = require('./src/external-production');
 
 const app = express();
 const port = Number(process.env.PORT) || 3000;
@@ -21,6 +24,16 @@ const auth = createAuth({
   sessionSecret: process.env.SESSION_SECRET,
   secure: secureDeployment,
   allowInsecureLocal: localTestMode,
+});
+const reportsAuth = createReportsAuth({
+  password: process.env.AUTH_INFORMES_PASSWORD || (localTestMode ? process.env.LOCAL_TEST_PASSWORD : undefined),
+  viewerPassword: process.env.AUTH_VIEWER_PASSWORD,
+  sessionSecret: process.env.SESSION_SECRET,
+  secure: secureDeployment,
+});
+const externalProduction = createExternalProduction({
+  urls: { F1: process.env.EXTERNAL_P1_DATABASE_URL, F2: process.env.EXTERNAL_P2_DATABASE_URL },
+  timeZone: process.env.INVENTORY_TIME_ZONE || 'America/Bogota',
 });
 
 app.disable('x-powered-by');
@@ -90,6 +103,21 @@ app.get('/api/auth/session', (req, res) => res.json({ role: auth.session(req) })
 app.post('/api/auth/login', auth.login);
 app.post('/api/auth/logout', auth.logout);
 app.use('/api', auth.requireLogin);
+
+app.get('/api/general-reports/session', auth.requireRole('viewer'), (req, res) =>
+  res.json({ configured: reportsAuth.configured, configurationError: reportsAuth.configurationError,
+    unlocked: reportsAuth.unlocked(req) }));
+app.post('/api/general-reports/unlock', auth.requireRole('viewer'), reportsAuth.unlock);
+app.post('/api/general-reports/lock', auth.requireRole('viewer'), reportsAuth.lock);
+app.get('/api/general-reports/production', auth.requireRole('viewer'), reportsAuth.requireUnlocked, asyncRoute(async (req, res) => {
+  const filters = validateGeneralReportFilters(req.query);
+  const rows = await db.getProductionRows(filters.from, filters.to);
+  res.json(buildGeneralReport(rows, filters));
+}));
+app.get('/api/general-reports/external-production', auth.requireRole('viewer'), reportsAuth.requireUnlocked, asyncRoute(async (req, res) => {
+  const filters = validateExternalFilters(req.query);
+  res.json(await externalProduction.report(filters));
+}));
 
 app.get('/api/farms', asyncRoute(async (_req, res) => {
   res.json(await db.getFarms());

@@ -5,7 +5,7 @@
   const views = {
     production: ['projection', 'temperature', 'water', 'history'],
     postharvest: ['inventory'],
-    viewer: ['consultation', 'projection', 'temperature', 'water', 'inventory', 'history'],
+    viewer: ['consultation', 'generalReports', 'projection', 'temperature', 'water', 'inventory', 'history'],
   };
   const screen = document.querySelector('#loginScreen');
   const form = document.querySelector('#loginForm');

@@ -155,6 +155,39 @@ body.role-viewer #saveButton, body.role-viewer #saveSheetButton, body.role-viewe
 .consultation-grid button:hover { border-color: var(--forest-700); }
 .consultation-grid strong { color: var(--forest-900); font-size: 16px; }
 .consultation-grid span { color: var(--muted); font-size: 12px; line-height: 1.4; }
+.reports-unlock, .reports-source { padding: 20px; border: 1px solid var(--line); border-radius: 12px; background: var(--paper); box-shadow: var(--shadow); }
+.reports-unlock { max-width: 480px; }
+.reports-unlock strong { display: block; margin-bottom: 5px; color: var(--forest-900); }
+.reports-unlock p, .reports-source p { color: var(--muted); }
+.reports-unlock label, .reports-filters label { display: grid; gap: 5px; color: var(--forest-900); font-size: 12px; font-weight: 800; }
+.reports-unlock-row { display: flex; gap: 8px; margin-top: 7px; }
+.reports-unlock input, .reports-filters input, .reports-filters select { min-width: 0; min-height: 42px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--paper); color: var(--ink); font: inherit; }
+.reports-unlock input { flex: 1; }
+.reports-filters { display: grid; grid-template-columns: repeat(4, minmax(140px, 1fr)); gap: 12px; align-items: end; padding: 17px; border: 1px solid var(--line); border-radius: 12px; background: var(--paper); }
+.reports-filters label { min-width: 0; }
+.reports-filters .reports-search { grid-column: span 2; }
+.reports-status { margin: 13px 0; color: var(--muted); font-size: 12px; }
+.reports-totals { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin: 14px 0 18px; }
+.reports-totals article { padding: 16px; border: 1px solid var(--line); border-radius: 10px; background: var(--paper); }
+.reports-totals span { display: block; color: var(--muted); font-size: 11px; font-weight: 800; text-transform: uppercase; }
+.reports-totals strong { display: block; margin-top: 6px; color: var(--forest-900); font-size: 26px; }
+.reports-source { margin-bottom: 16px; }
+.reports-source h2 { margin: 0 0 5px; color: var(--forest-900); font-size: 20px; }
+.reports-table-wrap { max-width: 100%; overflow: auto; border: 1px solid var(--line); border-radius: 9px; }
+.reports-table { width: 100%; border-collapse: collapse; white-space: nowrap; font-size: 12px; }
+.reports-table th, .reports-table td { padding: 8px 10px; border-bottom: 1px solid var(--line); text-align: left; }
+.reports-table th { position: sticky; top: 0; color: var(--paper); background: var(--forest-800); }
+.reports-table tbody tr:nth-child(even) { background: var(--cream); }
+.reports-pagination { display: flex; align-items: center; justify-content: flex-end; gap: 10px; margin-top: 12px; font-size: 12px; }
+.reports-external { border-style: dashed; }
+.reports-view [hidden] { display: none !important; }
+@media (max-width: 760px) {
+  .reports-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .reports-filters .reports-search { grid-column: span 2; }
+  .reports-totals { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .reports-totals strong { font-size: 21px; }
+  .reports-unlock-row { flex-direction: column; }
+}
 
 .content { max-width: 1720px; margin: 0 auto; padding: 34px 36px 54px; }
 .view { display: none; }
@@ -484,7 +517,7 @@ body.capture-open .view.active { animation: none; }
   .mobile-nav { position: fixed; inset: auto 0 0; z-index: 11; display: grid; grid-template-columns: repeat(5, 1fr); padding: 5px 5px max(5px, env(safe-area-inset-bottom)); border-top: 1px solid var(--line); background: var(--paper); box-shadow: 0 -6px 22px rgba(20,40,30,.1); }
   body.role-production .mobile-nav { grid-template-columns: repeat(4, 1fr); }
   body.role-postharvest .mobile-nav { grid-template-columns: 1fr; }
-  body.role-viewer .mobile-nav { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  body.role-viewer .mobile-nav { grid-template-columns: repeat(7, minmax(69px, 1fr)); overflow-x: auto; }
   body.role-viewer .mobile-nav button { font-size: 8px; }
   .topbar-actions { gap: 6px; }
   .logout-button { padding: 0 7px; }

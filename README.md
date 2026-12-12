@@ -17,6 +17,7 @@ Sistema web para registrar la proyección y producción real de flor de dos finc
 - Secciones de **Temperatura** y **Registro hídrico** por finca y semana, con captura diaria adaptable a celular.
 - Sección de **Poscosecha** con dos inventarios para P1 (inventario propio y flor que amanece de P2) y uno para P2. El inventario propio de P1 y el de P2 incluyen inventario ramos, flor a granel y de guarde; flor que amanece de P2 solo incluye flor a granel.
 - Tres accesos separados: **Producción** (edita proyección, temperatura y agua), **Poscosecha** (edita inventarios) y **Consulta** (ve todos los registros de P1 y P2 sin modificarlos).
+- **Informes generales** dentro de Consulta: segunda contraseña, producción real y proyectada de ambas fincas por rango de fechas y filtros. También consulta las tablas externas `public.registros` de P1 y P2, con totales de tallos por etapa, bloque y variedad, búsqueda por campo y exclusión de re-registros.
 - Captura por fecha para inventario ramos y por mes/día para granel y guarde; tanto granel como guarde cuentan tabacos, y los tallos se calculan con los factores de cada plantilla.
 - Promedios semanales de temperatura, humedad y precipitación a partir de los días registrados.
 - Consumo de P1 calculado como lectura final menos lectura inicial; consumo de P2 como goteo más cacho. El consumo acumulado en litros por cama usa el consumo m³ × 1000 / número de camas.
@@ -39,12 +40,16 @@ Para persistencia local, crear `.env` a partir de `.env.example` y colocar la UR
 
 El acceso requiere `AUTH_PRODUCTION_PASSWORD`, `AUTH_POSCOSECHA_PASSWORD`, `AUTH_VIEWER_PASSWORD` y `SESSION_SECRET` en `.env`. Las tres contraseñas deben ser distintas y tener al menos 5 caracteres; pueden ser más largas. Una contraseña de 5 caracteres es fácil de adivinar, especialmente si se comparte la página: usa valores no obvios y cámbialos si se divulgan. `SESSION_SECRET` es una clave interna distinta y debe conservar al menos 32 caracteres aleatorios. El archivo `.env` está excluido de Git. Para compartir la consulta, entrega a esas personas la URL desplegada, el tipo de acceso **Consulta** y solo su contraseña. La contraseña de Consulta es compartida: para retirar el acceso de alguien, cámbiala y distribuye la nueva a quienes deban conservarlo.
 
+Para activar **Informes generales**, configura `AUTH_INFORMES_PASSWORD` con una clave distinta de `AUTH_VIEWER_PASSWORD` en Railway (mínimo 5 caracteres). Si falta o no cumple estas condiciones, el sitio sigue funcionando y solo Informes generales queda bloqueado con un mensaje de configuración. La clave adicional se verifica en el servidor y no aparece en el navegador. La variable de Railway no configura el servidor local: para probar esa sección en `localhost`, agrega también la clave a tu `.env` local.
+
+Para conectar los registros externos, agrega en el servicio web de Railway `EXTERNAL_P1_DATABASE_URL` y `EXTERNAL_P2_DATABASE_URL`, cada una como referencia a la `DATABASE_URL` de su servicio PostgreSQL correspondiente. No reemplaces la `DATABASE_URL` principal del sistema. Cada base externa debe contener la tabla `public.registros` con las columnas mostradas en Informes generales. Si falta una referencia, esa finca aparece como no configurada y la otra puede consultarse. Las conexiones externas usan `default_transaction_read_only=on`, solo ejecutan consultas `SELECT` y excluyen `es_reregistro = true`. Para una restricción adicional en PostgreSQL, asigna a estas URLs un usuario con permiso `SELECT` sobre `public.registros` y sin permisos de escritura. Sus tallos se presentan aparte de los valores reales de la planilla; no se suman entre sí. El día de cada escaneo se interpreta en la zona horaria `INVENTORY_TIME_ZONE` (por defecto `America/Bogota`).
+
 ## Desplegar en Railway
 
 1. Subir esta carpeta a un repositorio de GitHub.
 2. En Railway, crear un proyecto desde ese repositorio.
 3. Agregar un servicio **PostgreSQL** al mismo proyecto.
-4. En el servicio web, crear una referencia de variable `DATABASE_URL` apuntando a `Postgres.DATABASE_URL` si Railway no la agregó automáticamente. Configurar también las cuatro variables de acceso del párrafo anterior y `NODE_ENV=production`.
+4. En el servicio web, crear una referencia de variable `DATABASE_URL` apuntando a `Postgres.DATABASE_URL` si Railway no la agregó automáticamente. Configurar también las variables de acceso del párrafo anterior, `AUTH_INFORMES_PASSWORD` y `NODE_ENV=production`.
 5. Desplegar. El sistema crea las tablas y las dos fincas al arrancar.
 6. En **Settings → Networking**, generar el dominio público.
 

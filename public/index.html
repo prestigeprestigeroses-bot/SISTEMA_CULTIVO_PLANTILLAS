@@ -68,6 +68,10 @@
             <span class="nav-icon" aria-hidden="true">◉</span>
             Consulta
           </button>
+          <button class="nav-item" data-view="generalReports">
+            <span class="nav-icon" aria-hidden="true">▤</span>
+            Informes generales
+          </button>
           <button class="nav-item" data-view="history">
             <span class="nav-icon">↺</span>
             Historial
@@ -276,6 +280,64 @@
               <button type="button" data-view="water"><strong>Registro hídrico</strong><span>Lecturas y consumos de agua.</span></button>
               <button type="button" data-view="inventory"><strong>Poscosecha</strong><span>Inventarios de flor por finca y fecha.</span></button>
               <button type="button" data-view="history"><strong>Historial</strong><span>Consulta las semanas guardadas.</span></button>
+              <button type="button" data-view="generalReports"><strong>Informes generales</strong><span>Producción de ambas fincas con filtros y contraseña adicional.</span></button>
+            </div>
+          </section>
+
+          <section id="generalReportsView" class="view reports-view">
+            <div class="page-heading">
+              <div><div class="eyebrow">CONSULTA PROTEGIDA</div><h1>Informes generales</h1>
+                <p>Producción real y proyectada de P1 y P2 por fecha, bloque y variedad.</p></div>
+              <button class="button secondary" id="reportsLock" type="button" hidden>Bloquear informes</button>
+            </div>
+            <form id="reportsUnlockForm" class="reports-unlock">
+              <strong>Ingresa la contraseña de informes</strong>
+              <p>Esta sección tiene una clave adicional a la de Consulta.</p>
+              <label for="reportsPassword">Contraseña de informes</label>
+              <div class="reports-unlock-row"><input id="reportsPassword" type="password" autocomplete="off" required />
+                <button class="button primary" type="submit">Abrir informes</button></div>
+              <p id="reportsUnlockError" class="login-error" role="alert"></p>
+            </form>
+            <div id="reportsContent" hidden>
+              <form id="reportsFilters" class="reports-filters">
+                <label>Desde<input id="reportsFrom" type="date" required /></label>
+                <label>Hasta<input id="reportsTo" type="date" required /></label>
+                <label>Finca<select id="reportsFarm"><option value="">P1 y P2</option><option value="F1">P1</option><option value="F2">P2</option></select></label>
+                <label>Bloque<select id="reportsBlock"><option value="">Todos</option></select></label>
+                <label>Variedad<select id="reportsVariety"><option value="">Todas</option></select></label>
+                <label>Buscar en<select id="reportsField"><option value="">Cualquier dato</option><option value="date">Fecha</option><option value="farmCode">Finca</option><option value="weekYear">Año</option><option value="weekNumber">Semana</option><option value="production">Producción</option><option value="block">Bloque</option><option value="variety">Variedad</option><option value="projected">Proyección</option><option value="actual">Real</option><option value="arrangements">Arreglos</option><option value="weeklyTarget">Meta semanal</option><option value="notes">Notas</option><option value="recordId">ID</option><option value="dayOfWeek">Día</option></select></label>
+                <label class="reports-search">Dato<input id="reportsSearch" type="search" placeholder="Escribe el valor a buscar" /></label>
+                <button class="button primary" type="submit">Aplicar filtros</button>
+              </form>
+              <div id="reportsStatus" class="reports-status" role="status"></div>
+              <div class="reports-totals">
+                <article><span>Producción real total</span><strong id="reportsActual">0</strong></article>
+                <article><span>Real P1</span><strong id="reportsP1">0</strong></article>
+                <article><span>Real P2</span><strong id="reportsP2">0</strong></article>
+                <article><span>Proyección total</span><strong id="reportsProjected">0</strong></article>
+              </div>
+              <section class="reports-source">
+                <h2>Base de datos de producción</h2>
+                <p>Registros diarios guardados en este sistema. Usa los filtros para buscar por cualquier columna.</p>
+                <div class="reports-table-wrap"><table class="reports-table"><thead><tr>
+                  <th>Fecha</th><th>Finca</th><th>Prod.</th><th>Bloque</th><th>Variedad</th><th>Proyección</th><th>Real</th><th>Arreglos</th><th>Meta sem.</th><th>Semana</th><th>Notas</th><th>ID</th>
+                </tr></thead><tbody id="reportsRows"></tbody></table></div>
+                <div class="reports-pagination"><button class="button secondary" id="reportsPrevious" type="button">← Anterior</button><span id="reportsPage"></span><button class="button secondary" id="reportsNext" type="button">Siguiente →</button></div>
+              </section>
+              <section class="reports-source reports-external"><h2>Registros externos de P1 y P2</h2>
+                <p>Escaneos de la tabla <code>registros</code> de cada finca. Usa el rango de fechas y la finca elegidos arriba. Se excluyen los re-registros. Estos tallos se muestran separados de la planilla para evitar duplicados entre sistemas.</p>
+                <form id="externalFilters" class="reports-filters">
+                  <label>Bloque<input id="externalBlock" type="text" placeholder="Todos" /></label>
+                  <label>Variedad<input id="externalVariety" type="text" placeholder="Todas" /></label>
+                  <label>Etapa<input id="externalStage" type="text" placeholder="Todas" /></label>
+                  <label>Buscar en<select id="externalField"><option value="">Cualquier dato</option><option value="barcode">Código de barras</option><option value="tipo">Tipo</option><option value="serial">Serial</option><option value="variedad">Variedad</option><option value="bloque">Bloque</option><option value="tamano">Tamaño</option><option value="tallos">Tallos</option><option value="created_at">Fecha y hora</option><option value="etapa">Etapa</option><option value="form_id">ID formulario</option><option value="form">Formulario</option><option value="barcode_origen">Código origen</option><option value="es_reregistro">Re-registro</option><option value="viaje">Viaje</option><option value="solicitud_escaneo">Solicitud de escaneo (solo P1)</option></select></label>
+                  <label class="reports-search">Dato<input id="externalSearch" type="search" placeholder="Buscar en los registros" /></label>
+                  <button class="button primary" type="submit">Consultar registros</button>
+                </form>
+                <div id="externalStatus" class="reports-status" role="status"></div>
+                <div id="externalResults"></div>
+                <div class="reports-pagination"><button class="button secondary" id="externalPrevious" type="button">← Anterior</button><span id="externalPage"></span><button class="button secondary" id="externalNext" type="button">Siguiente →</button></div>
+              </section>
             </div>
           </section>
 
@@ -304,6 +366,7 @@
           <button type="button" data-view="water"><span aria-hidden="true">💧</span>Agua</button>
           <button type="button" data-view="inventory"><span aria-hidden="true">✿</span>Poscosecha</button>
           <button type="button" data-view="consultation"><span aria-hidden="true">◉</span>Consulta</button>
+          <button type="button" data-view="generalReports"><span aria-hidden="true">▤</span>Informes</button>
           <button type="button" data-view="history"><span aria-hidden="true">↺</span>Historial</button>
         </nav>
       </main>
@@ -314,5 +377,6 @@
     <script src="/production-totals.js" defer></script>
     <script src="/app.js" defer></script>
     <script src="/inventory.js" defer></script>
+    <script src="/general-reports.js" defer></script>
   </body>
 </html>

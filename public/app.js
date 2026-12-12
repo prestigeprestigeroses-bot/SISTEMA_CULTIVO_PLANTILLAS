@@ -825,13 +825,14 @@ async function showView(name) {
   if (name === 'history' && !(await flushPendingChanges())) return;
   if (name !== state.activeView) setCaptureExpanded(null, false);
   state.activeView = name;
-  for (const [view, element] of Object.entries({ projection: elements.projectionView, temperature: elements.temperatureView, water: elements.waterView, inventory: document.querySelector('#inventoryView'), consultation: document.querySelector('#consultationView'), history: elements.historyView })) {
+  for (const [view, element] of Object.entries({ projection: elements.projectionView, temperature: elements.temperatureView, water: elements.waterView, inventory: document.querySelector('#inventoryView'), consultation: document.querySelector('#consultationView'), generalReports: document.querySelector('#generalReportsView'), history: elements.historyView })) {
     element.classList.toggle('active', view === name);
   }
   document.querySelectorAll('[data-view]').forEach((button) => button.classList.toggle('active', button.dataset.view === name));
   if (name === 'history') await loadHistory();
   if (name === 'inventory') await window.inventoryApp?.show();
   if (name === 'consultation') renderConsultationTotals();
+  if (name === 'generalReports') await window.generalReportsApp?.show();
 }
 
 async function loadHistory() {
@@ -1209,6 +1210,7 @@ async function refreshLiveData() {
     const tasks = [];
     if (window.authApp.canView('projection')) tasks.push(refreshWeek(), refreshFieldData());
     if (state.activeView === 'inventory') tasks.push(window.inventoryApp?.refresh());
+    if (state.activeView === 'generalReports') tasks.push(window.generalReportsApp?.refresh());
     if (state.activeView === 'history') tasks.push(refreshHistory());
     await Promise.allSettled(tasks);
   } finally { liveRefreshInFlight = false; }
