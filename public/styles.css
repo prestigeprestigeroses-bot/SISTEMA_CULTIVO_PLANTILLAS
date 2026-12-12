@@ -193,6 +193,9 @@ body.role-viewer #saveButton, body.role-viewer #saveSheetButton, body.role-viewe
 .reports-pivot-block th { font-weight: 500; }
 .reports-pivot-block td:nth-child(2) { background: #fff2cf; font-weight: 800; }
 .reports-pivot tfoot th, .reports-pivot tfoot td { background: var(--forest-800); color: #fff; font-weight: 800; }
+.reports-individual { margin-top: 16px; }
+.reports-individual summary { display: list-item; width: fit-content; padding: 9px 12px; border: 1px solid var(--line); border-radius: 8px; color: var(--forest-900); background: var(--leaf-pale); font-size: 12px; font-weight: 800; cursor: pointer; }
+.reports-individual .reports-table-wrap { margin-top: 10px; }
 .reports-view [hidden] { display: none !important; }
 @media (max-width: 760px) {
   .reports-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }

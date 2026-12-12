@@ -306,6 +306,7 @@
                 <label>Bloque<input id="reportsBlock" type="text" list="reportsBlockOptions" placeholder="Todos" /><datalist id="reportsBlockOptions"></datalist></label>
                 <label>Variedad<input id="reportsVariety" type="text" list="reportsVarietyOptions" placeholder="Todas" /><datalist id="reportsVarietyOptions"></datalist></label>
                 <label>Etapa<input id="reportsStage" type="text" list="reportsStageOptions" placeholder="Todas" /><datalist id="reportsStageOptions"></datalist></label>
+                <label>Fin de corte / Nacional<select id="reportsForm"><option value="">Todos</option></select></label>
                 <label>Buscar en<select id="reportsField"><option value="">Cualquier dato</option><option value="barcode">Código de barras</option><option value="tipo">Tipo</option><option value="serial">Serial</option><option value="variedad">Variedad</option><option value="bloque">Bloque</option><option value="tamano">Tamaño</option><option value="tallos">Tallos</option><option value="created_at">Fecha y hora</option><option value="etapa">Etapa</option><option value="form_id">ID formulario</option><option value="form">Formulario</option><option value="barcode_origen">Código origen</option><option value="es_reregistro">Re-registro</option><option value="viaje">Viaje</option><option value="solicitud_escaneo">Solicitud de escaneo (solo P1)</option></select></label>
                 <label class="reports-search">Dato<input id="reportsSearch" type="search" placeholder="Buscar en los registros" /></label>
                 <button class="button primary" type="submit">Consultar producción</button>
@@ -320,7 +321,7 @@
                 <h2>Datos de las bases P1 y P2</h2>
                 <p>Consulta de solo lectura de <code>registros</code>. Los re-registros quedan fuera de los resultados y totales. Los tallos se desglosan por etapa.</p>
                 <div id="reportsResults"></div>
-                <div class="reports-pagination"><button class="button secondary" id="reportsPrevious" type="button">← Anterior</button><span id="reportsPage"></span><button class="button secondary" id="reportsNext" type="button">Siguiente →</button></div>
+                <div id="reportsPagination" class="reports-pagination" hidden><button class="button secondary" id="reportsPrevious" type="button">← Anterior</button><span id="reportsPage"></span><button class="button secondary" id="reportsNext" type="button">Siguiente →</button></div>
               </section>
             </div>
           </section>

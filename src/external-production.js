@@ -12,12 +12,13 @@ function validateExternalFilters(query) {
   const block = value(query.block);
   const variety = value(query.variety);
   const stage = value(query.stage);
+  const form = value(query.form);
   const field = value(query.field);
   const search = value(query.search);
-  if ([block, variety, stage, search].some((item) => item.length > 120)) throw new Error('Filtro demasiado largo');
+  if ([block, variety, stage, form, search].some((item) => item.length > 120)) throw new Error('Filtro demasiado largo');
   if (field && !P1_FIELDS.includes(field)) throw new Error('Campo de búsqueda inválido');
   if (field === 'solicitud_escaneo' && base.farm === 'F2') throw new Error('Campo de búsqueda inválido para P2');
-  return { ...base, block, variety, stage, field, search };
+  return { ...base, block, variety, stage, form, field, search };
 }
 
 function buildQuery(filters, farmCode, timeZone) {
@@ -32,6 +33,7 @@ function buildQuery(filters, farmCode, timeZone) {
   if (filters.block) add('bloque::text = ?', filters.block);
   if (filters.variety) add('LOWER(variedad) = LOWER(?)', filters.variety);
   if (filters.stage) add('LOWER(etapa) = LOWER(?)', filters.stage);
+  if (filters.form) add("COALESCE(NULLIF(UPPER(TRIM(form)), ''), 'SIN FORM') = UPPER(?)", filters.form);
   if (filters.search) {
     const fields = filters.field ? (available.includes(filters.field) ? [filters.field] : []) : available;
     if (!fields.length) throw new Error('Campo de búsqueda inválido para esta finca');
@@ -63,11 +65,15 @@ function createExternalProduction({ urls = {}, timeZone = 'America/Bogota', Pool
     }
     const pool = poolFor(farmCode);
     const { where, values } = buildQuery(filters, farmCode, timeZone);
+    const formOptions = buildQuery({ ...filters, form: '' }, farmCode, timeZone);
     const totalsSql = `SELECT COUNT(*)::int AS records, COALESCE(SUM(COALESCE(tallos, 0)), 0)::bigint AS stems
       FROM public.registros WHERE ${where}`;
     const stageSql = `SELECT COALESCE(etapa, 'Sin etapa') AS stage, COUNT(*)::int AS records,
       COALESCE(SUM(COALESCE(tallos, 0)), 0)::bigint AS stems
       FROM public.registros WHERE ${where} GROUP BY etapa ORDER BY stage`;
+    const formsSql = `SELECT COALESCE(NULLIF(TRIM(form), ''), 'SIN FORM') AS form,
+      COUNT(*)::int AS records FROM public.registros WHERE ${formOptions.where}
+      GROUP BY 1 ORDER BY 1`;
     const monthlySql = `SELECT TO_CHAR(created_at AT TIME ZONE $3, 'YYYY-MM') AS month,
       COALESCE(NULLIF(UPPER(TRIM(variedad)), ''), 'SIN VARIEDAD') AS variety,
       COALESCE(bloque::text, 'SIN BLOQUE') AS block,
@@ -79,13 +85,14 @@ function createExternalProduction({ urls = {}, timeZone = 'America/Bogota', Pool
       created_at, etapa, form_id, form, barcode_origen, es_reregistro, viaje${farmCode === 'F1' ? ', solicitud_escaneo' : ''}
       FROM public.registros WHERE ${where} ORDER BY created_at DESC, barcode DESC
       LIMIT $${values.length + 1} OFFSET $${values.length + 2}`;
-    const [totalsResult, stagesResult, monthlyResult, rowsResult] = await Promise.all([
+    const [totalsResult, stagesResult, formsResult, monthlyResult, rowsResult] = await Promise.all([
       pool.query(totalsSql, values), pool.query(stageSql, values),
-      pool.query(monthlySql, values), pool.query(rowsSql, pageValues),
+      pool.query(formsSql, formOptions.values), pool.query(monthlySql, values), pool.query(rowsSql, pageValues),
     ]);
     const records = Number(totalsResult.rows[0].records);
     return { farmCode, configured: true, records, stems: Number(totalsResult.rows[0].stems),
       stages: stagesResult.rows.map((row) => ({ stage: row.stage, records: Number(row.records), stems: Number(row.stems) })),
+      forms: formsResult.rows.map((row) => ({ form: row.form, records: Number(row.records) })),
       monthly: monthlyResult.rows.map((row) => ({ month: row.month, variety: row.variety,
         block: row.block, stems: Number(row.stems) })),
       rows: rowsResult.rows, pages: Math.max(1, Math.ceil(records / PAGE_SIZE)) };

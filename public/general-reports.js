@@ -21,6 +21,7 @@
   let unlocked = false;
   let page = 1;
   let loading = false;
+  const individualOpen = new Set();
 
   field('reportsTo').value = localDate();
   field('reportsFrom').value = `${localDate().slice(0, 7)}-01`;
@@ -93,9 +94,11 @@
     return `<article class="external-farm"><h3>${title} · ${format(item.stems)} tallos · ${format(item.records)} registros</h3>
       <div class="external-stages">${stages}</div>
       ${renderPivot(item, months)}
-      <h4>Registros individuales</h4>
-      <div class="reports-table-wrap"><table class="reports-table"><thead><tr>${farmColumns.map(([, label]) =>
-        `<th>${label}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div></article>`;
+      <details class="reports-individual" data-farm="${item.farmCode}" ${individualOpen.has(item.farmCode) ? 'open' : ''}>
+        <summary>Ver registros individuales (${format(item.records)})</summary>
+        <div class="reports-table-wrap"><table class="reports-table"><thead><tr>${farmColumns.map(([, label]) =>
+          `<th>${label}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div>
+      </details></article>`;
   }
 
   function render(report) {
@@ -107,11 +110,27 @@
     field('reportsP2').textContent = displayTotal(result.F2);
     const months = monthsInRange(report.filters.from, report.filters.to);
     field('reportsResults').innerHTML = report.results.map((item) => renderFarm(item, months)).join('');
+    field('reportsResults').querySelectorAll('.reports-individual').forEach((details) => {
+      details.addEventListener('toggle', () => {
+        if (details.open) individualOpen.add(details.dataset.farm);
+        else individualOpen.delete(details.dataset.farm);
+        field('reportsPagination').hidden = !field('reportsResults').querySelector('.reports-individual[open]');
+      });
+    });
+    field('reportsPagination').hidden = !field('reportsResults').querySelector('.reports-individual[open]');
     const options = (values) => [...new Set(values)].sort((a, b) => a.localeCompare(b, 'es', { numeric: true }))
       .map((value) => `<option value="${escape(value)}"></option>`).join('');
     field('reportsBlockOptions').innerHTML = options(report.results.flatMap((item) => item.monthly?.map((row) => row.block) || []));
     field('reportsVarietyOptions').innerHTML = options(report.results.flatMap((item) => item.monthly?.map((row) => row.variety) || []));
     field('reportsStageOptions').innerHTML = options(report.results.flatMap((item) => item.stages?.map((row) => row.stage) || []));
+    const formSelect = field('reportsForm');
+    const selectedForm = formSelect.value;
+    const forms = [...new Set(report.results.flatMap((item) => item.forms?.map((row) => row.form) || []))]
+      .sort((a, b) => a.localeCompare(b, 'es'));
+    if (selectedForm && !forms.includes(selectedForm)) forms.unshift(selectedForm);
+    formSelect.innerHTML = `<option value="">Todos</option>${forms.map((form) =>
+      `<option value="${escape(form)}">${escape(form)}</option>`).join('')}`;
+    formSelect.value = selectedForm;
     const pages = Math.max(1, ...report.results.map((item) => item.pages || 1));
     field('reportsPrevious').disabled = page <= 1;
     field('reportsNext').disabled = page >= pages;
@@ -127,6 +146,7 @@
       const params = new URLSearchParams({ from: field('reportsFrom').value, to: field('reportsTo').value,
         farm: field('reportsFarm').value, block: field('reportsBlock').value,
         variety: field('reportsVariety').value, stage: field('reportsStage').value,
+        form: field('reportsForm').value,
         field: field('reportsField').value, search: field('reportsSearch').value,
         page: String(page) });
       render(await request(`/api/general-reports/external-production?${params}`));
