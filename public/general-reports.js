@@ -21,10 +21,32 @@
   let unlocked = false;
   let page = 1;
   let loading = false;
+  let reloadRequested = false;
+  let varietyMode = 'all';
+  let varietyOptionsKey = '';
+  const selectedVarieties = new Set();
   const individualOpen = new Set();
 
   field('reportsTo').value = localDate();
   field('reportsFrom').value = `${localDate().slice(0, 7)}-01`;
+
+  function updateRangeLabels() {
+    const from = field('reportsFrom').value;
+    const to = field('reportsTo').value;
+    const monthLabel = (value) => value ? new Intl.DateTimeFormat('es-CO', {
+      month: 'long', year: 'numeric', timeZone: 'UTC',
+    }).format(new Date(`${value}T12:00:00Z`)) : 'Selecciona una fecha';
+    field('reportsFromMonth').textContent = monthLabel(from);
+    field('reportsToMonth').textContent = monthLabel(to);
+    const label = field('reportsRangeLabel');
+    label.classList.toggle('invalid', Boolean(from && to && from > to));
+    if (!from || !to) label.textContent = 'Selecciona las dos fechas para consultar el período.';
+    else if (from > to) label.textContent = 'La fecha «Desde» debe ser anterior o igual a «Hasta».';
+    else if (from.slice(0, 7) === to.slice(0, 7)) {
+      label.textContent = `Mes elegido: ${monthLabel(from)} · días ${Number(from.slice(-2))} al ${Number(to.slice(-2))}.`;
+    } else label.textContent = `Meses elegidos: ${monthLabel(from)} → ${monthLabel(to)}.`;
+  }
+  updateRangeLabels();
 
   async function request(url, options) {
     const response = await fetch(url, { cache: 'no-store', ...options });
@@ -38,6 +60,38 @@
     unlockForm.hidden = value;
     content.hidden = !value;
     field('reportsLock').hidden = !value;
+  }
+
+  function updateVarietyControls() {
+    document.querySelectorAll('[data-variety-mode]').forEach((button) => {
+      button.setAttribute('aria-pressed', String(button.dataset.varietyMode === varietyMode));
+    });
+    field('reportsVarietyOptions').querySelectorAll('input[data-variety]').forEach((input) => {
+      input.checked = selectedVarieties.has(input.dataset.variety);
+    });
+    field('reportsVarietyPicker').querySelector('summary').textContent =
+      `Elegir varias variedades${selectedVarieties.size ? ` (${selectedVarieties.size})` : ''}`;
+    field('reportsVarietySelection').textContent = varietyMode === 'red' ? 'Solo FREEDOM' :
+      varietyMode === 'color' ? 'Todas las variedades excepto FREEDOM' :
+        varietyMode === 'custom' ? `${selectedVarieties.size} variedades seleccionadas · pulsa Consultar producción` : 'Todas las variedades';
+  }
+
+  function renderVarietyOptions(report) {
+    const values = [...new Set([
+      ...report.results.flatMap((item) => item.varieties || []), ...selectedVarieties,
+    ])].sort((a, b) => a.localeCompare(b, 'es'));
+    const key = JSON.stringify(values);
+    if (key !== varietyOptionsKey) {
+      field('reportsVarietyOptions').innerHTML = values.length ? values.map((variety) =>
+        `<label><input type="checkbox" data-variety="${escape(variety)}" />${escape(variety)}</label>`).join('')
+        : '<span>No hay variedades en este rango.</span>';
+      varietyOptionsKey = key;
+    }
+    const term = field('reportsVarietySearch').value.trim().toLocaleLowerCase('es-CO');
+    field('reportsVarietyOptions').querySelectorAll('label').forEach((label) => {
+      label.hidden = !label.textContent.toLocaleLowerCase('es-CO').includes(term);
+    });
+    updateVarietyControls();
   }
 
   function monthsInRange(from, to) {
@@ -129,7 +183,7 @@
     const options = (values) => [...new Set(values)].sort((a, b) => a.localeCompare(b, 'es', { numeric: true }))
       .map((value) => `<option value="${escape(value)}"></option>`).join('');
     field('reportsBlockOptions').innerHTML = options(report.results.flatMap((item) => item.monthly?.map((row) => row.block) || []));
-    field('reportsVarietyOptions').innerHTML = options(report.results.flatMap((item) => item.monthly?.map((row) => row.variety) || []));
+    renderVarietyOptions(report);
     field('reportsStageOptions').innerHTML = options(report.results.flatMap((item) => item.stages?.map((row) => row.stage) || []));
     const formSelect = field('reportsForm');
     const selectedForm = formSelect.value;
@@ -147,21 +201,27 @@
   }
 
   async function load() {
-    if (!unlocked || loading) return;
+    if (!unlocked) return;
+    if (loading) { reloadRequested = true; return; }
     loading = true;
     field('reportsStatus').textContent = 'Consultando las bases de producción…';
     try {
       const params = new URLSearchParams({ from: field('reportsFrom').value, to: field('reportsTo').value,
         farm: field('reportsFarm').value, block: field('reportsBlock').value,
-        variety: field('reportsVariety').value, stage: field('reportsStage').value,
+        varietyGroup: ['red', 'color'].includes(varietyMode) ? varietyMode : '',
+        stage: field('reportsStage').value,
         form: field('reportsForm').value,
         field: field('reportsField').value, search: field('reportsSearch').value,
         page: String(page) });
+      if (varietyMode === 'custom') selectedVarieties.forEach((variety) => params.append('varieties', variety));
       render(await request(`/api/general-reports/external-production?${params}`));
     } catch (error) {
       field('reportsStatus').textContent = error.message;
       if (/Desbloquea Informes/.test(error.message)) setUnlocked(false);
-    } finally { loading = false; }
+    } finally {
+      loading = false;
+      if (reloadRequested) { reloadRequested = false; void load(); }
+    }
   }
 
   async function show() {
@@ -198,7 +258,43 @@
       field('reportsPassword').focus();
     } catch (error) { field('reportsStatus').textContent = error.message; }
   });
-  filters.addEventListener('submit', (event) => { event.preventDefault(); page = 1; void load(); });
+  filters.addEventListener('submit', (event) => {
+    event.preventDefault();
+    if (varietyMode === 'custom' && selectedVarieties.size === 0) varietyMode = 'all';
+    updateVarietyControls();
+    page = 1;
+    void load();
+  });
+  document.querySelectorAll('[data-variety-mode]').forEach((button) => button.addEventListener('click', () => {
+    varietyMode = button.dataset.varietyMode;
+    selectedVarieties.clear();
+    updateVarietyControls();
+    page = 1;
+    void load();
+  }));
+  field('reportsVarietyOptions').addEventListener('change', (event) => {
+    const input = event.target.closest('input[data-variety]');
+    if (!input) return;
+    if (input.checked && selectedVarieties.size >= 100) {
+      input.checked = false;
+      field('reportsStatus').textContent = 'Selecciona máximo 100 variedades.';
+      return;
+    }
+    if (input.checked) selectedVarieties.add(input.dataset.variety);
+    else selectedVarieties.delete(input.dataset.variety);
+    varietyMode = selectedVarieties.size ? 'custom' : 'all';
+    updateVarietyControls();
+  });
+  field('reportsVarietySearch').addEventListener('input', (event) => {
+    const term = event.target.value.trim().toLocaleLowerCase('es-CO');
+    field('reportsVarietyOptions').querySelectorAll('label').forEach((label) => {
+      label.hidden = !label.textContent.toLocaleLowerCase('es-CO').includes(term);
+    });
+  });
+  for (const id of ['reportsFrom', 'reportsTo']) {
+    field(id).addEventListener('input', updateRangeLabels);
+    field(id).addEventListener('change', updateRangeLabels);
+  }
   field('reportsFarm').addEventListener('change', () => { page = 1; void load(); });
   field('reportsPrevious').addEventListener('click', () => { if (page > 1) { page -= 1; void load(); } });
   field('reportsNext').addEventListener('click', () => { page += 1; void load(); });

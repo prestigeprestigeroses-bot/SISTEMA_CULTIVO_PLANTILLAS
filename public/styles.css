@@ -166,6 +166,20 @@ body.role-viewer #saveButton, body.role-viewer #saveSheetButton, body.role-viewe
 .reports-filters { display: grid; grid-template-columns: repeat(4, minmax(140px, 1fr)); gap: 12px; align-items: end; padding: 17px; border: 1px solid var(--line); border-radius: 12px; background: var(--paper); }
 .reports-filters label { min-width: 0; }
 .reports-filters .reports-search { grid-column: span 2; }
+.reports-variety-filter { display: grid; gap: 8px; grid-column: span 2; min-width: 0; margin: 0; padding: 9px 11px; border: 1px solid var(--line); border-radius: 8px; }
+.reports-variety-filter legend { padding: 0 4px; color: var(--forest-900); font-size: 12px; font-weight: 800; }
+.reports-variety-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.reports-variety-actions button { min-height: 34px; padding: 5px 9px; border: 1px solid var(--line); border-radius: 7px; color: var(--forest-900); background: var(--paper); font-size: 11px; font-weight: 800; cursor: pointer; }
+.reports-variety-actions button[aria-pressed="true"] { border-color: var(--forest-800); color: #fff; background: var(--forest-800); }
+.reports-variety-picker summary { width: fit-content; color: var(--forest-800); font-size: 11px; font-weight: 800; cursor: pointer; }
+.reports-variety-picker input { width: 100%; margin: 8px 0; }
+.reports-variety-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(135px, 1fr)); gap: 5px; max-height: 180px; overflow: auto; }
+.reports-variety-options label { display: flex; align-items: center; gap: 6px; min-width: 0; padding: 5px; border-radius: 5px; background: var(--leaf-pale); font-size: 10px; font-weight: 700; }
+.reports-variety-options input { width: 15px; min-width: 15px; min-height: 15px; margin: 0; }
+.reports-variety-selection { color: var(--muted); font-size: 11px; font-weight: 700; }
+.reports-date-month { color: var(--forest-700); font-size: 11px; font-weight: 800; text-transform: capitalize; }
+.reports-range-label { margin-top: 10px; padding: 10px 13px; border-radius: 8px; color: var(--forest-900); background: var(--leaf-pale); font-size: 13px; font-weight: 800; }
+.reports-range-label.invalid { color: #9f2925; background: #fbe9e7; }
 .reports-status { margin: 13px 0; color: var(--muted); font-size: 12px; }
 .reports-totals { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin: 14px 0 18px; }
 .reports-view .reports-totals { grid-template-columns: repeat(3, minmax(0, 1fr)); }

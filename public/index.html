@@ -300,17 +300,29 @@
             </form>
             <div id="reportsContent" hidden>
               <form id="reportsFilters" class="reports-filters">
-                <label>Desde<input id="reportsFrom" type="date" required /></label>
-                <label>Hasta<input id="reportsTo" type="date" required /></label>
+                <label>Desde<input id="reportsFrom" type="date" required /><small id="reportsFromMonth" class="reports-date-month"></small></label>
+                <label>Hasta<input id="reportsTo" type="date" required /><small id="reportsToMonth" class="reports-date-month"></small></label>
                 <label>Finca<select id="reportsFarm"><option value="">P1 y P2</option><option value="F1">P1</option><option value="F2">P2</option></select></label>
                 <label>Bloque<input id="reportsBlock" type="text" list="reportsBlockOptions" placeholder="Todos" /><datalist id="reportsBlockOptions"></datalist></label>
-                <label>Variedad<input id="reportsVariety" type="text" list="reportsVarietyOptions" placeholder="Todas" /><datalist id="reportsVarietyOptions"></datalist></label>
+                <fieldset class="reports-variety-filter"><legend>Variedad</legend>
+                  <div class="reports-variety-actions">
+                    <button type="button" data-variety-mode="all" aria-pressed="true">Todas</button>
+                    <button type="button" data-variety-mode="red" aria-pressed="false">Rojo · FREEDOM</button>
+                    <button type="button" data-variety-mode="color" aria-pressed="false">Color · las demás</button>
+                  </div>
+                  <details id="reportsVarietyPicker" class="reports-variety-picker"><summary>Elegir varias variedades</summary>
+                    <input id="reportsVarietySearch" type="search" placeholder="Buscar variedad" aria-label="Buscar variedad en la lista" />
+                    <div id="reportsVarietyOptions" class="reports-variety-options"></div>
+                  </details>
+                  <small id="reportsVarietySelection" class="reports-variety-selection">Todas las variedades</small>
+                </fieldset>
                 <label>Etapa<input id="reportsStage" type="text" list="reportsStageOptions" placeholder="Todas" /><datalist id="reportsStageOptions"></datalist></label>
                 <label>Fin de corte / Nacional<select id="reportsForm"><option value="">Todos</option></select></label>
                 <label>Buscar en<select id="reportsField"><option value="">Cualquier dato</option><option value="barcode">Código de barras</option><option value="tipo">Tipo</option><option value="serial">Serial</option><option value="variedad">Variedad</option><option value="bloque">Bloque</option><option value="tamano">Tamaño</option><option value="tallos">Tallos</option><option value="created_at">Fecha y hora</option><option value="etapa">Etapa</option><option value="form_id">ID formulario</option><option value="form">Formulario</option><option value="barcode_origen">Código origen</option><option value="es_reregistro">Re-registro</option><option value="viaje">Viaje</option><option value="solicitud_escaneo">Solicitud de escaneo (solo P1)</option></select></label>
                 <label class="reports-search">Dato<input id="reportsSearch" type="search" placeholder="Buscar en los registros" /></label>
                 <button class="button primary" type="submit">Consultar producción</button>
               </form>
+              <div id="reportsRangeLabel" class="reports-range-label" role="status" aria-live="polite"></div>
               <div id="reportsStatus" class="reports-status" role="status"></div>
               <div class="reports-totals">
                 <article><span>Tallos registrados P1 y P2</span><strong id="reportsTotal">0</strong></article>
