@@ -163,15 +163,24 @@ body.role-viewer #saveButton, body.role-viewer #saveSheetButton, body.role-viewe
 .reports-unlock-row { display: flex; gap: 8px; margin-top: 7px; }
 .reports-unlock input, .reports-filters input, .reports-filters select { min-width: 0; min-height: 42px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--paper); color: var(--ink); font: inherit; }
 .reports-unlock input { flex: 1; }
-.reports-filters { display: grid; grid-template-columns: repeat(4, minmax(140px, 1fr)); gap: 12px; align-items: end; padding: 17px; border: 1px solid var(--line); border-radius: 12px; background: var(--paper); }
+.reports-filters { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); grid-template-areas: "from from to to farm block" "variety variety variety variety variety variety" "stage form field search search submit"; gap: 12px; align-items: start; padding: 17px; border: 1px solid var(--line); border-radius: 12px; background: var(--paper); }
 .reports-filters label { min-width: 0; }
-.reports-filters .reports-search { grid-column: span 2; }
-.reports-variety-filter { display: grid; gap: 8px; grid-column: span 2; min-width: 0; margin: 0; padding: 9px 11px; border: 1px solid var(--line); border-radius: 8px; }
+.reports-filter-from { grid-area: from; }
+.reports-filter-to { grid-area: to; }
+.reports-filter-farm { grid-area: farm; }
+.reports-filter-block { grid-area: block; }
+.reports-filter-stage { grid-area: stage; }
+.reports-filter-form { grid-area: form; }
+.reports-filter-field { grid-area: field; }
+.reports-filters .reports-search { grid-area: search; }
+.reports-submit { grid-area: submit; align-self: end; min-height: 42px; font-size: 11px; white-space: nowrap; }
+.reports-variety-filter { display: flex; flex-wrap: wrap; align-items: center; gap: 7px 12px; grid-area: variety; min-width: 0; margin: 0; padding: 7px 11px; border: 1px solid var(--line); border-radius: 8px; }
 .reports-variety-filter legend { padding: 0 4px; color: var(--forest-900); font-size: 12px; font-weight: 800; }
 .reports-variety-actions { display: flex; flex-wrap: wrap; gap: 6px; }
 .reports-variety-actions button { min-height: 34px; padding: 5px 9px; border: 1px solid var(--line); border-radius: 7px; color: var(--forest-900); background: var(--paper); font-size: 11px; font-weight: 800; cursor: pointer; }
 .reports-variety-actions button[aria-pressed="true"] { border-color: var(--forest-800); color: #fff; background: var(--forest-800); }
 .reports-variety-picker summary { width: fit-content; color: var(--forest-800); font-size: 11px; font-weight: 800; cursor: pointer; }
+.reports-variety-picker[open] { flex-basis: 100%; }
 .reports-variety-picker input { width: 100%; margin: 8px 0; }
 .reports-variety-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(135px, 1fr)); gap: 5px; max-height: 180px; overflow: auto; }
 .reports-variety-options label { display: flex; align-items: center; gap: 6px; min-width: 0; padding: 5px; border-radius: 5px; background: var(--leaf-pale); font-size: 10px; font-weight: 700; }
@@ -211,12 +220,16 @@ body.role-viewer #saveButton, body.role-viewer #saveSheetButton, body.role-viewe
 .reports-individual .reports-table-wrap { margin-top: 10px; }
 .reports-view [hidden] { display: none !important; }
 @media (max-width: 760px) {
-  .reports-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .reports-filters .reports-search { grid-column: span 2; }
+  .reports-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-areas: "from to" "farm block" "variety variety" "stage form" "field search" "submit submit"; }
   .reports-totals { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .reports-view .reports-totals { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .reports-totals strong { font-size: 21px; }
   .reports-unlock-row { flex-direction: column; }
+}
+@media (max-width: 520px) {
+  .reports-filters { grid-template-columns: minmax(0, 1fr); grid-template-areas: "from" "to" "farm" "block" "variety" "stage" "form" "field" "search" "submit"; gap: 9px; padding: 12px; }
+  .reports-variety-filter { gap: 8px; }
+  .reports-variety-actions button { flex: 1 1 auto; }
 }
 
 .content { max-width: 1720px; margin: 0 auto; padding: 34px 36px 54px; }
