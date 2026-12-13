@@ -56,10 +56,10 @@
     const groups = new Map();
     const monthTotals = Object.fromEntries(months.map((month) => [month, 0]));
     for (const entry of item.monthly) {
-      if (!groups.has(entry.variety)) groups.set(entry.variety, new Map());
-      const blocks = groups.get(entry.variety);
-      if (!blocks.has(entry.block)) blocks.set(entry.block, {});
-      blocks.get(entry.block)[entry.month] = entry.stems;
+      const key = JSON.stringify([entry.variety, entry.block]);
+      if (!groups.has(key)) groups.set(key, { variety: entry.variety, block: entry.block, values: {} });
+      const values = groups.get(key).values;
+      values[entry.month] = (values[entry.month] || 0) + entry.stems;
       if (entry.month in monthTotals) monthTotals[entry.month] += entry.stems;
     }
     const cells = (counts) => months.map((month) => `<td>${format(counts[month] || 0)}</td>`).join('');
@@ -68,13 +68,21 @@
         .format(new Date(`${month}-01T00:00:00Z`));
       return `<th>${escape(label)}</th>`;
     }).join('');
-    const body = [...groups.entries()].sort(([a], [b]) => a.localeCompare(b, 'es')).map(([variety, blocks]) => {
-      const varietyCounts = Object.fromEntries(months.map((month) => [month,
-        [...blocks.values()].reduce((sum, values) => sum + (values[month] || 0), 0)]));
-      const blockRows = [...blocks.entries()].sort(([a], [b]) => a.localeCompare(b, 'es', { numeric: true }))
-        .map(([block, values]) => `<tr class="reports-pivot-block"><th>${escape(variety)}</th><td>${escape(block)}</td>${cells(values)}<td>${format(Object.values(values).reduce((sum, value) => sum + value, 0))}</td></tr>`).join('');
-      return `<tr class="reports-pivot-variety"><th>${escape(variety)}</th><td>Todos</td>${cells(varietyCounts)}<td>${format(Object.values(varietyCounts).reduce((sum, value) => sum + value, 0))}</td></tr>${blockRows}`;
-    }).join('');
+    const compareBlocks = (a, b) => {
+      const numeric = /^\d+(?:\.\d+)?$/;
+      const aNumber = numeric.test(a) ? Number(a) : null;
+      const bNumber = numeric.test(b) ? Number(b) : null;
+      if (aNumber !== null && bNumber !== null) return aNumber - bNumber;
+      if (aNumber !== null) return -1;
+      if (bNumber !== null) return 1;
+      return a.localeCompare(b, 'es', { numeric: true });
+    };
+    const isFreedom = (variety) => /^FREEDOM(?:\s|$)/i.test(variety);
+    const body = [...groups.values()].sort((a, b) => {
+      if (isFreedom(a.variety) !== isFreedom(b.variety)) return isFreedom(a.variety) ? -1 : 1;
+      return compareBlocks(a.block, b.block) || a.variety.localeCompare(b.variety, 'es');
+    }).map(({ variety, block, values }) =>
+      `<tr class="reports-pivot-block"><th>${escape(variety)}</th><td>${escape(block)}</td>${cells(values)}<td>${format(Object.values(values).reduce((sum, value) => sum + value, 0))}</td></tr>`).join('');
     return `<h4>Producción mensual por variedad y bloque</h4><div class="reports-table-wrap reports-pivot-wrap">
       <table class="reports-table reports-pivot"><thead><tr><th>Variedad</th><th>Bloque</th>${monthHeaders}<th>Total</th></tr></thead>
       <tbody>${body || `<tr><td colspan="${months.length + 3}">No hay registros con estos filtros.</td></tr>`}</tbody>

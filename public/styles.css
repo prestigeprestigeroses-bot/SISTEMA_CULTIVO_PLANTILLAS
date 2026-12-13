@@ -189,7 +189,6 @@ body.role-viewer #saveButton, body.role-viewer #saveSheetButton, body.role-viewe
 .reports-pivot th, .reports-pivot td { min-width: 92px; text-align: right; }
 .reports-pivot th:first-child { min-width: 145px; text-align: left; }
 .reports-pivot th:nth-child(2), .reports-pivot td:nth-child(2) { min-width: 75px; text-align: left; }
-.reports-pivot-variety { background: #dceeb1; font-weight: 800; }
 .reports-pivot-block th { font-weight: 500; }
 .reports-pivot-block td:nth-child(2) { background: #fff2cf; font-weight: 800; }
 .reports-pivot tfoot th, .reports-pivot tfoot td { background: var(--forest-800); color: #fff; font-weight: 800; }
