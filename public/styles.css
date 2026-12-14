@@ -212,6 +212,15 @@ body.role-viewer #saveButton, body.role-viewer #saveSheetButton, body.role-viewe
 .reports-pivot th, .reports-pivot td { min-width: 92px; text-align: right; }
 .reports-pivot th:first-child { min-width: 145px; text-align: left; }
 .reports-pivot th:nth-child(2), .reports-pivot td:nth-child(2) { min-width: 75px; text-align: left; }
+.reports-capacity-hint { margin: 0 0 9px; font-size: 11px; }
+.reports-capacity-input { width: 85px; min-height: 34px; padding: 4px 5px; border: 1px solid #b8c7b8; border-radius: 5px; color: var(--forest-950); background: #fffbe8; font-size: 16px; font-weight: 700; text-align: right; }
+.reports-capacity-input:focus { outline: 2px solid var(--forest-800); outline-offset: 1px; }
+.reports-capacity-status { display: block; min-height: 12px; color: var(--forest-700); font-size: 9px; }
+.reports-pivot td[data-output] { background: #f3f7e8; font-weight: 800; }
+.reports-pivot tbody th:first-child { position: sticky; left: 0; z-index: 2; background: var(--paper); }
+.reports-pivot tbody td:nth-child(2) { position: sticky; left: 145px; z-index: 2; }
+.reports-pivot thead th:first-child { left: 0; z-index: 4; }
+.reports-pivot thead th:nth-child(2) { left: 145px; z-index: 4; }
 .reports-pivot-block th { font-weight: 500; }
 .reports-pivot-block td:nth-child(2) { background: #fff2cf; font-weight: 800; }
 .reports-pivot tfoot th, .reports-pivot tfoot td { background: var(--forest-800); color: #fff; font-weight: 800; }

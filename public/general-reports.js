@@ -26,6 +26,17 @@
   let varietyOptionsKey = '';
   const selectedVarieties = new Set();
   const individualOpen = new Set();
+  const capacityByKey = new Map();
+  const capacitySaveQueues = new Map();
+  let capacitySaving = 0;
+  const capacityKey = (farmCode, variety, block) => {
+    const text = String(block).trim();
+    const normalizedBlock = text.toLocaleUpperCase('es-CO') === '1-A' ? '1.1' :
+      /^\d+(?:\.\d+)?$/.test(text) ? String(Number(text)) : text;
+    return `${farmCode}\u0000${String(variety).trim().replace(/\s+/g, ' ').toLocaleUpperCase('es-CO')}\u0000${normalizedBlock}`;
+  };
+  const decimal = (value, digits = 2) => value === null || !Number.isFinite(value) ? '—' :
+    new Intl.NumberFormat('es-CO', { maximumFractionDigits: digits }).format(value);
 
   field('reportsTo').value = localDate();
   field('reportsFrom').value = `${localDate().slice(0, 7)}-01`;
@@ -135,12 +146,27 @@
     const body = [...groups.values()].sort((a, b) => {
       if (isFreedom(a.variety) !== isFreedom(b.variety)) return isFreedom(a.variety) ? -1 : 1;
       return compareBlocks(a.block, b.block) || a.variety.localeCompare(b.variety, 'es');
-    }).map(({ variety, block, values }) =>
-      `<tr class="reports-pivot-block"><th>${escape(variety)}</th><td>${escape(block)}</td>${cells(values)}<td>${format(Object.values(values).reduce((sum, value) => sum + value, 0))}</td></tr>`).join('');
-    return `<h4>Producción mensual por variedad y bloque</h4><div class="reports-table-wrap reports-pivot-wrap">
-      <table class="reports-table reports-pivot"><thead><tr><th>Variedad</th><th>Bloque</th>${monthHeaders}<th>Total</th></tr></thead>
-      <tbody>${body || `<tr><td colspan="${months.length + 3}">No hay registros con estos filtros.</td></tr>`}</tbody>
-      <tfoot><tr><th>Total</th><td></td>${cells(monthTotals)}<td>${format(item.stems)}</td></tr></tfoot></table></div>`;
+    }).map(({ variety, block, values }) => {
+      const total = Object.values(values).reduce((sum, value) => sum + value, 0);
+      const capacity = capacityByKey.get(capacityKey(item.farmCode, variety, block));
+      const plants = capacity?.plants ?? null;
+      const beds = capacity?.beds ?? null;
+      const area = beds === null ? null : beds * 47.6;
+      const coefficient = plants > 0 ? total / plants / months.length : null;
+      const flowers = area > 0 ? total / area : null;
+      return `<tr class="reports-pivot-block" data-capacity-farm="${item.farmCode}" data-capacity-variety="${escape(variety)}" data-capacity-block="${escape(block)}" data-total="${total}" data-months="${months.length}">
+        <th>${escape(variety)}</th><td>${escape(block)}</td>
+        <td><input class="reports-capacity-input" data-capacity-field="plants" type="number" min="0" max="10000000" step="1" value="${plants ?? ''}" aria-label="Plantas de ${escape(variety)} bloque ${escape(block)}" /></td>
+        ${cells(values)}<td>${format(total)}</td><td data-output="coefficient">${decimal(coefficient)}</td>
+        <td><input class="reports-capacity-input" data-capacity-field="beds" type="number" min="0" max="100000" step="1" value="${beds ?? ''}" aria-label="Camas de ${escape(variety)} bloque ${escape(block)}" /><small class="reports-capacity-status" data-capacity-status aria-live="polite"></small></td>
+        <td data-output="area">${decimal(area, 1)}</td><td data-output="flowers">${decimal(flowers)}</td></tr>`;
+    }).join('');
+    return `<h4>Producción mensual por variedad y bloque</h4>
+      <p class="reports-capacity-hint">${months.length} ${months.length === 1 ? 'mes' : 'meses'} para el coeficiente · 47,6 m² por cama · Plantas y camas se guardan al salir de la casilla.</p>
+      <div class="reports-table-wrap reports-pivot-wrap"><table class="reports-table reports-pivot"><thead><tr>
+      <th>Variedad</th><th>Bloque</th><th># Plantas</th>${monthHeaders}<th>Total</th><th>Coef. mes</th><th># Camas</th><th>Área m²</th><th>Flor/m²</th></tr></thead>
+      <tbody>${body || `<tr><td colspan="${months.length + 8}">No hay registros con estos filtros.</td></tr>`}</tbody>
+      <tfoot><tr><th>Total</th><td></td><td></td>${cells(monthTotals)}<td>${format(item.stems)}</td><td colspan="4"></td></tr></tfoot></table></div>`;
   }
 
   function renderFarm(item, months) {
@@ -214,7 +240,13 @@
         field: field('reportsField').value, search: field('reportsSearch').value,
         page: String(page) });
       if (varietyMode === 'custom') selectedVarieties.forEach((variety) => params.append('varieties', variety));
-      render(await request(`/api/general-reports/external-production?${params}`));
+      const [report, capacity] = await Promise.all([
+        request(`/api/general-reports/external-production?${params}`),
+        request('/api/general-reports/capacity'),
+      ]);
+      capacityByKey.clear();
+      capacity.rows.forEach((row) => capacityByKey.set(capacityKey(row.farmCode, row.variety, row.block), row));
+      render(report);
     } catch (error) {
       field('reportsStatus').textContent = error.message;
       if (/Desbloquea Informes/.test(error.message)) setUnlocked(false);
@@ -291,6 +323,56 @@
       label.hidden = !label.textContent.toLocaleLowerCase('es-CO').includes(term);
     });
   });
+  function updateCapacityRow(row) {
+    const plantsInput = row.querySelector('[data-capacity-field="plants"]');
+    const bedsInput = row.querySelector('[data-capacity-field="beds"]');
+    const quantity = (input) => input.value === '' ? null : Number(input.value);
+    const plants = quantity(plantsInput);
+    const beds = quantity(bedsInput);
+    const area = beds === null ? null : beds * 47.6;
+    const total = Number(row.dataset.total);
+    const months = Number(row.dataset.months);
+    row.querySelector('[data-output="coefficient"]').textContent = decimal(plants > 0 ? total / plants / months : null);
+    row.querySelector('[data-output="area"]').textContent = decimal(area, 1);
+    row.querySelector('[data-output="flowers"]').textContent = decimal(area > 0 ? total / area : null);
+    return { plants, beds, valid: plantsInput.validity.valid && bedsInput.validity.valid &&
+      (plants === null || Number.isInteger(plants)) && (beds === null || Number.isInteger(beds)) };
+  }
+  field('reportsResults').addEventListener('input', (event) => {
+    const input = event.target.closest('.reports-capacity-input');
+    if (input) {
+      const row = input.closest('tr');
+      const values = updateCapacityRow(row);
+      row.querySelector('[data-capacity-status]').textContent = values.valid ? 'Sin guardar' : 'Número inválido';
+    }
+  });
+  field('reportsResults').addEventListener('change', (event) => {
+    const input = event.target.closest('.reports-capacity-input');
+    if (!input) return;
+    const row = input.closest('tr');
+    const status = row.querySelector('[data-capacity-status]');
+    const values = updateCapacityRow(row);
+    if (!values.valid) { status.textContent = 'Número inválido'; return; }
+    const payload = { farmCode: row.dataset.capacityFarm, variety: row.dataset.capacityVariety,
+      block: row.dataset.capacityBlock, plants: values.plants, beds: values.beds };
+    const key = capacityKey(payload.farmCode, payload.variety, payload.block);
+    status.textContent = 'Guardando…';
+    capacitySaving += 1;
+    const previous = capacitySaveQueues.get(key) || Promise.resolve();
+    const task = previous.catch(() => {}).then(() => request('/api/general-reports/capacity', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload),
+    }));
+    capacitySaveQueues.set(key, task);
+    task.then((saved) => {
+      capacityByKey.set(key, saved);
+      if (row.isConnected) status.textContent = 'Guardado';
+    }, (error) => {
+      if (row.isConnected) status.textContent = error.message;
+    }).finally(() => {
+      capacitySaving -= 1;
+      if (capacitySaveQueues.get(key) === task) capacitySaveQueues.delete(key);
+    });
+  });
   for (const id of ['reportsFrom', 'reportsTo']) {
     field(id).addEventListener('input', updateRangeLabels);
     field(id).addEventListener('change', updateRangeLabels);
@@ -299,7 +381,8 @@
   field('reportsPrevious').addEventListener('click', () => { if (page > 1) { page -= 1; void load(); } });
   field('reportsNext').addEventListener('click', () => { page += 1; void load(); });
   window.generalReportsApp = { show, refresh: () => {
-    if (root.classList.contains('active') && unlocked && !filters.contains(document.activeElement)) return load();
+    if (root.classList.contains('active') && unlocked && capacitySaving === 0 &&
+      !filters.contains(document.activeElement) && !root.querySelector('.reports-capacity-input:focus')) return load();
     return Promise.resolve();
   } };
 })();

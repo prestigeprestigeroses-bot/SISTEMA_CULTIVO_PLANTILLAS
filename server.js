@@ -112,6 +112,13 @@ app.get('/api/general-reports/external-production', auth.requireRole('viewer'), 
   const filters = validateExternalFilters(req.query);
   res.json(await externalProduction.report(filters));
 }));
+app.get('/api/general-reports/capacity', auth.requireRole('viewer'), reportsAuth.requireUnlocked, asyncRoute(async (_req, res) => {
+  const [p1, p2] = await Promise.all([db.getReportCapacity('F1'), db.getReportCapacity('F2')]);
+  res.json({ rows: [...p1, ...p2] });
+}));
+app.post('/api/general-reports/capacity', auth.requireRole('viewer'), reportsAuth.requireUnlocked, asyncRoute(async (req, res) => {
+  res.json(await db.saveReportCapacity(req.body));
+}));
 
 app.get('/api/farms', asyncRoute(async (_req, res) => {
   res.json(await db.getFarms());

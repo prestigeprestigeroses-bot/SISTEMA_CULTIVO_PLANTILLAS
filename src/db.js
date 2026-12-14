@@ -3,6 +3,7 @@ const { defaultRecordsForFarm, templateRowsForFarm, P1_ROWS, P1_WEEKLY_TARGETS }
 const { blankFieldData, normalizeFieldData } = require('./field-data');
 const { isoWeekStart } = require('./week');
 const { templates, inventoryTemplate, inventoryCarriesOver, carryInventoryToNewMonth, blankInventory, normalizeInventory, inventoryMonthSummary } = require('./inventory');
+const { P1_CAPACITY, capacityKey, validateCapacityInput } = require('./report-capacity');
 
 const connectionString = process.env.DATABASE_URL;
 const pool = connectionString
@@ -21,6 +22,9 @@ const memory = {
   fieldWeeks: new Map(),
   inventoryMonths: new Map(),
   inventorySnapshots: new Map(),
+  reportCapacity: new Map(P1_CAPACITY.map(([variety, block, plants, beds]) => [
+    capacityKey('F1', variety, block), { farmCode: 'F1', variety, block, plants, beds },
+  ])),
 };
 
 const inventoryTimeZone = process.env.INVENTORY_TIME_ZONE || 'America/Bogota';
@@ -111,6 +115,16 @@ async function migrate() {
       updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
       PRIMARY KEY (farm_id, inventory_year, inventory_month, snapshot_date)
     );
+
+    CREATE TABLE IF NOT EXISTS report_capacity (
+      farm_code VARCHAR(2) NOT NULL CHECK (farm_code IN ('F1', 'F2')),
+      variety VARCHAR(120) NOT NULL,
+      block VARCHAR(60) NOT NULL,
+      plants INTEGER CHECK (plants BETWEEN 0 AND 10000000),
+      beds INTEGER CHECK (beds BETWEEN 0 AND 100000),
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      PRIMARY KEY (farm_code, variety, block)
+    );
   `);
 
   await pool.query(`
@@ -127,6 +141,10 @@ async function migrate() {
   `);
   await pool.query("UPDATE farms SET name = 'Finca P2' WHERE code = 'F2' AND name = 'Finca 2'");
   await pool.query("UPDATE farms SET name = 'Finca P1' WHERE code = 'F1' AND name = 'Finca 1'");
+  const capacityValues = P1_CAPACITY.flatMap(([variety, block, plants, beds]) => ['F1', variety, block, plants, beds]);
+  const capacityPlaceholders = P1_CAPACITY.map((_, index) => `(${[1, 2, 3, 4, 5].map((offset) => `$${index * 5 + offset}`).join(', ')})`).join(', ');
+  await pool.query(`INSERT INTO report_capacity (farm_code, variety, block, plants, beds)
+    VALUES ${capacityPlaceholders} ON CONFLICT (farm_code, variety, block) DO NOTHING`, capacityValues);
   // Completa semanas P1 ya guardadas sin reemplazar metas modificadas por el usuario.
   const targetValues = P1_ROWS.flatMap((row, index) => [row.templateKey, P1_WEEKLY_TARGETS[index]]);
   const placeholders = P1_ROWS.map((_, index) => `($${index * 2 + 1}::varchar, $${index * 2 + 2}::integer)`).join(', ');
@@ -142,6 +160,29 @@ async function getFarms() {
   if (!pool) return memory.farms;
   const { rows } = await pool.query('SELECT id, code, name FROM farms ORDER BY id');
   return rows;
+}
+
+async function getReportCapacity(farmCode) {
+  if (!['F1', 'F2'].includes(farmCode)) throw new Error('Finca inválida');
+  if (!pool) return [...memory.reportCapacity.values()].filter((row) => row.farmCode === farmCode);
+  const { rows } = await pool.query(`SELECT farm_code AS "farmCode", variety, block, plants, beds
+    FROM report_capacity WHERE farm_code = $1 ORDER BY variety, block`, [farmCode]);
+  return rows;
+}
+
+async function saveReportCapacity(input) {
+  const row = validateCapacityInput(input);
+  if (!pool) {
+    memory.reportCapacity.set(capacityKey(row.farmCode, row.variety, row.block), row);
+    return row;
+  }
+  const { rows } = await pool.query(`INSERT INTO report_capacity (farm_code, variety, block, plants, beds)
+    VALUES ($1, $2, $3, $4, $5)
+    ON CONFLICT (farm_code, variety, block) DO UPDATE SET
+      plants = EXCLUDED.plants, beds = EXCLUDED.beds, updated_at = NOW()
+    RETURNING farm_code AS "farmCode", variety, block, plants, beds`,
+  [row.farmCode, row.variety, row.block, row.plants, row.beds]);
+  return rows[0];
 }
 
 async function getFieldData(farmId, year, week) {
@@ -571,4 +612,4 @@ async function health() {
   return { database: 'postgresql', persistent: true };
 }
 
-module.exports = { migrate, getFarms, getWeek, getWeekWithDefaults, getProductionRows, replaceWeek, getHistory, getFieldData, saveFieldData, getInventory, getFarmInventories, saveInventory, initializeInventoryMonth, getInventorySnapshot, inventoryEntryDate, health };
+module.exports = { migrate, getFarms, getReportCapacity, saveReportCapacity, getWeek, getWeekWithDefaults, getProductionRows, replaceWeek, getHistory, getFieldData, saveFieldData, getInventory, getFarmInventories, saveInventory, initializeInventoryMonth, getInventorySnapshot, inventoryEntryDate, health };
