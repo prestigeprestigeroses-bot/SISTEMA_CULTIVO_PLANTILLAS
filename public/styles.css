@@ -217,7 +217,7 @@ body.role-viewer #saveButton, body.role-viewer #saveSheetButton, body.role-viewe
 .reports-capacity-input:focus { outline: 2px solid var(--forest-800); outline-offset: 1px; }
 .reports-capacity-status { display: block; min-height: 12px; color: var(--forest-700); font-size: 9px; }
 .reports-pivot td[data-output] { background: #f3f7e8; font-weight: 800; }
-.reports-pivot tbody th:first-child { position: sticky; left: 0; z-index: 2; background: var(--paper); }
+.reports-pivot tbody th:first-child { position: sticky; left: 0; z-index: 2; color: var(--forest-900); background: var(--paper); }
 .reports-pivot tbody td:nth-child(2) { position: sticky; left: 145px; z-index: 2; }
 .reports-pivot thead th:first-child { left: 0; z-index: 4; }
 .reports-pivot thead th:nth-child(2) { left: 145px; z-index: 4; }
