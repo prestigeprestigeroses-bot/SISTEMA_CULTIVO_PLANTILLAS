@@ -179,7 +179,7 @@
     const rows = item.rows.length ? item.rows.map((row) => `<tr>${farmColumns.map(([key]) =>
       `<td>${escape(key === 'tallos' ? format(row[key]) : key === 'es_reregistro' ? (row[key] ? 'Sí' : 'No') : row[key])}</td>`).join('')}</tr>`).join('')
       : `<tr><td colspan="${farmColumns.length}">No hay registros con estos filtros.</td></tr>`;
-    return `<article class="external-farm"><h3>${title} · ${format(item.stems)} tallos · ${format(item.records)} registros</h3>
+    return `<article class="external-farm farm-${item.farmCode.toLowerCase()}"><h3>${title} · ${format(item.stems)} tallos · ${format(item.records)} registros</h3>
       <div class="external-stages">${stages}</div>
       ${renderPivot(item, months)}
       <details class="reports-individual" data-farm="${item.farmCode}" ${individualOpen.has(item.farmCode) ? 'open' : ''}>
