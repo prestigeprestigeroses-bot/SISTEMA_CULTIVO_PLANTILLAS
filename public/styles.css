@@ -228,6 +228,7 @@ body.role-viewer #saveButton, body.role-viewer #saveSheetButton, body.role-viewe
 .reports-pivot-block td:nth-child(2) { background: #fff2cf; font-weight: 800; }
 .reports-pivot tfoot th, .reports-pivot tfoot td { background: var(--forest-800); color: #fff; font-weight: 800; }
 .farm-f2 .reports-pivot thead th:not(:nth-last-child(-n+4)), .farm-f2 .reports-pivot tfoot th, .farm-f2 .reports-pivot tfoot td { color: #fff; background: #1f5c92; }
+.reports-pivot tfoot td:nth-last-child(-n+4), .farm-f2 .reports-pivot tfoot td:nth-last-child(-n+4) { color: #172a18; background: #f2ff3d; }
 .farm-f2 h3, .farm-f2 h4 { color: #1f5c92; }
 .reports-individual { margin-top: 16px; }
 .reports-individual summary { display: list-item; width: fit-content; padding: 9px 12px; border: 1px solid var(--line); border-radius: 8px; color: var(--forest-900); background: var(--leaf-pale); font-size: 12px; font-weight: 800; cursor: pointer; }

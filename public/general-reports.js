@@ -163,10 +163,13 @@
     }).join('');
     return `<h4>Producción mensual por variedad y bloque</h4>
       <p class="reports-capacity-hint">${months.length} ${months.length === 1 ? 'mes' : 'meses'} para el coeficiente · 47,6 m² por cama · Plantas y camas se guardan al salir de la casilla.</p>
-      <div class="reports-table-wrap reports-pivot-wrap"><table class="reports-table reports-pivot"><thead><tr>
+      <div class="reports-table-wrap reports-pivot-wrap"><table class="reports-table reports-pivot" data-total-production="${item.stems}" data-months="${months.length}"><thead><tr>
       <th>Variedad</th><th>Bloque</th><th># Plantas</th>${monthHeaders}<th>Total</th><th>Coef. mes</th><th># Camas</th><th>Área m²</th><th>Flor/m²</th></tr></thead>
       <tbody>${body || `<tr><td colspan="${months.length + 8}">No hay registros con estos filtros.</td></tr>`}</tbody>
-      <tfoot><tr><th>Total</th><td></td><td></td>${cells(monthTotals)}<td>${format(item.stems)}</td><td colspan="4"></td></tr></tfoot></table></div>`;
+      <tfoot><tr><th>Total</th><td></td><td data-capacity-total="plants">—</td>${cells(monthTotals)}
+      <td>${format(item.stems)}</td><td data-capacity-total="coefficient">—</td>
+      <td data-capacity-total="beds">—</td><td data-capacity-total="area">—</td>
+      <td data-capacity-total="flowers">—</td></tr></tfoot></table></div>`;
   }
 
   function renderFarm(item, months) {
@@ -198,6 +201,7 @@
     field('reportsP2').textContent = displayTotal(result.F2);
     const months = monthsInRange(report.filters.from, report.filters.to);
     field('reportsResults').innerHTML = report.results.map((item) => renderFarm(item, months)).join('');
+    field('reportsResults').querySelectorAll('.reports-pivot').forEach(updateCapacityTotals);
     field('reportsResults').querySelectorAll('.reports-individual').forEach((details) => {
       details.addEventListener('toggle', () => {
         if (details.open) individualOpen.add(details.dataset.farm);
@@ -338,11 +342,45 @@
     return { plants, beds, valid: plantsInput.validity.valid && bedsInput.validity.valid &&
       (plants === null || Number.isInteger(plants)) && (beds === null || Number.isInteger(beds)) };
   }
+  function updateCapacityTotals(table) {
+    const rows = [...table.querySelectorAll('tbody tr.reports-pivot-block')];
+    let plants = 0;
+    let beds = 0;
+    let plantRows = 0;
+    let bedRows = 0;
+    let invalidPlants = false;
+    let invalidBeds = false;
+    for (const row of rows) {
+      const plantInput = row.querySelector('[data-capacity-field="plants"]');
+      const bedInput = row.querySelector('[data-capacity-field="beds"]');
+      if (plantInput.value !== '') {
+        if (plantInput.validity.valid && Number.isInteger(Number(plantInput.value))) {
+          plants += Number(plantInput.value); plantRows += 1;
+        } else invalidPlants = true;
+      }
+      if (bedInput.value !== '') {
+        if (bedInput.validity.valid && Number.isInteger(Number(bedInput.value))) {
+          beds += Number(bedInput.value); bedRows += 1;
+        } else invalidBeds = true;
+      }
+    }
+    const total = Number(table.dataset.totalProduction);
+    const months = Number(table.dataset.months);
+    const area = beds * 47.6;
+    table.querySelector('[data-capacity-total="plants"]').textContent = plantRows && !invalidPlants ? format(plants) : '—';
+    table.querySelector('[data-capacity-total="beds"]').textContent = bedRows && !invalidBeds ? format(beds) : '—';
+    table.querySelector('[data-capacity-total="area"]').textContent = bedRows && !invalidBeds ? decimal(area, 1) : '—';
+    table.querySelector('[data-capacity-total="coefficient"]').textContent =
+      decimal(!invalidPlants && plantRows === rows.length && plants > 0 ? total / plants / months : null);
+    table.querySelector('[data-capacity-total="flowers"]').textContent =
+      decimal(!invalidBeds && bedRows === rows.length && area > 0 ? total / area : null);
+  }
   field('reportsResults').addEventListener('input', (event) => {
     const input = event.target.closest('.reports-capacity-input');
     if (input) {
       const row = input.closest('tr');
       const values = updateCapacityRow(row);
+      updateCapacityTotals(row.closest('table'));
       row.querySelector('[data-capacity-status]').textContent = values.valid ? 'Sin guardar' : 'Número inválido';
     }
   });
@@ -352,6 +390,7 @@
     const row = input.closest('tr');
     const status = row.querySelector('[data-capacity-status]');
     const values = updateCapacityRow(row);
+    updateCapacityTotals(row.closest('table'));
     if (!values.valid) { status.textContent = 'Número inválido'; return; }
     const payload = { farmCode: row.dataset.capacityFarm, variety: row.dataset.capacityVariety,
       block: row.dataset.capacityBlock, plants: values.plants, beds: values.beds };
