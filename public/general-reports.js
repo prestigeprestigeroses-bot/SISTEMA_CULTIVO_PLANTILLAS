@@ -222,13 +222,21 @@
     }).join('');
     return `<h4>Producción mensual por variedad y bloque</h4>
       <p class="reports-capacity-hint">${months.length} ${months.length === 1 ? 'mes' : 'meses'} para el coeficiente · 47,6 m² por cama · Plantas y camas se guardan al salir de la casilla.</p>
-      <div class="reports-table-wrap reports-pivot-wrap"><table class="reports-table reports-pivot" data-total-production="${item.stems}" data-months="${months.length}"><thead><tr>
+      <div class="reports-table-wrap reports-pivot-wrap"><table class="reports-table reports-pivot" data-capacity-farm="${item.farmCode}" data-total-production="${item.stems}" data-months="${months.length}"><thead><tr>
       <th>Variedad</th><th>Bloque</th><th># Plantas</th>${monthHeaders}<th>Total</th><th>Coef. mes</th><th># Camas</th><th>Área m²</th><th>Flor/m²</th></tr></thead>
       <tbody>${body || `<tr><td colspan="${months.length + 8}">No hay registros con estos filtros.</td></tr>`}</tbody>
       <tfoot><tr><th>Total</th><td></td><td data-capacity-total="plants">—</td>${cells(monthTotals)}
       <td>${format(item.stems)}</td><td data-capacity-total="coefficient">—</td>
       <td data-capacity-total="beds">—</td><td data-capacity-total="area">—</td>
-      <td data-capacity-total="flowers">—</td></tr></tfoot></table></div>`;
+      <td data-capacity-total="flowers">—</td></tr>
+      <tr class="reports-general-total"><th>Total general</th><td></td><td data-general-total="plants">—</td>
+      ${months.map(() => '<td></td>').join('')}<td></td><td></td>
+      <td data-general-total="beds">—</td><td data-general-total="area">—</td><td></td></tr></tfoot></table></div>
+      <p class="reports-general-note">El total general usa todas las plantas y camas registradas de esta finca, sin aplicar los filtros de producción.</p>
+      <div class="reports-land-summary" aria-live="polite">
+        <div><span>Hectáreas totales</span><strong data-land-total="hectares">—</strong></div>
+        <div><span>Plantas por hectárea</span><strong data-land-total="plantsPerHectare">—</strong></div>
+      </div>`;
   }
 
   function renderFarm(item, months) {
@@ -403,6 +411,8 @@
   }
   function updateCapacityTotals(table) {
     const rows = [...table.querySelectorAll('tbody tr.reports-pivot-block')];
+    const generalRows = new Map([...capacityByKey.entries()]
+      .filter(([, row]) => row.farmCode === table.dataset.capacityFarm));
     let plants = 0;
     let beds = 0;
     let plantRows = 0;
@@ -412,6 +422,11 @@
     for (const row of rows) {
       const plantInput = row.querySelector('[data-capacity-field="plants"]');
       const bedInput = row.querySelector('[data-capacity-field="beds"]');
+      generalRows.set(capacityKey(table.dataset.capacityFarm, row.dataset.capacityVariety,
+        row.dataset.capacityBlock), {
+        plants: plantInput.value !== '' && plantInput.validity.valid ? Number(plantInput.value) : null,
+        beds: bedInput.value !== '' && bedInput.validity.valid ? Number(bedInput.value) : null,
+      });
       if (plantInput.value !== '') {
         if (plantInput.validity.valid && Number.isInteger(Number(plantInput.value))) {
           plants += Number(plantInput.value); plantRows += 1;
@@ -433,6 +448,23 @@
       decimal(!invalidPlants && plantRows === rows.length && plants > 0 ? total / plants / months : null);
     table.querySelector('[data-capacity-total="flowers"]').textContent =
       decimal(!invalidBeds && bedRows === rows.length && area > 0 ? total / area : null);
+    let generalPlants = 0;
+    let generalBeds = 0;
+    let generalPlantRows = 0;
+    let generalBedRows = 0;
+    for (const row of generalRows.values()) {
+      if (Number.isInteger(row.plants)) { generalPlants += row.plants; generalPlantRows += 1; }
+      if (Number.isInteger(row.beds)) { generalBeds += row.beds; generalBedRows += 1; }
+    }
+    const generalArea = generalBeds * 47.6;
+    const hectares = generalArea / 10000;
+    table.querySelector('[data-general-total="plants"]').textContent = generalPlantRows ? format(generalPlants) : '—';
+    table.querySelector('[data-general-total="beds"]').textContent = generalBedRows ? format(generalBeds) : '—';
+    table.querySelector('[data-general-total="area"]').textContent = generalBedRows ? decimal(generalArea, 1) : '—';
+    const summary = table.closest('.external-farm');
+    summary.querySelector('[data-land-total="hectares"]').textContent = generalBedRows ? decimal(hectares, 4) : '—';
+    summary.querySelector('[data-land-total="plantsPerHectare"]').textContent =
+      generalPlantRows && hectares > 0 ? decimal(generalPlants / hectares, 0) : '—';
   }
   field('reportsResults').addEventListener('input', (event) => {
     const input = event.target.closest('.reports-capacity-input');
