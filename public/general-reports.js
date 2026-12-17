@@ -197,27 +197,10 @@
       if (bNumber !== null) return 1;
       return a.localeCompare(b, 'es', { numeric: true });
     };
-    const p1Colors = [
-      '#e7f4e3', '#fff1dc', '#e9ecfb', '#f9e7ed', '#e2f3ee', '#f4ecdf',
-      '#eee7f8', '#e5f0f5', '#f9eadd', '#e9f3db', '#f3e8e5', '#e3f1e9',
-      '#f6eaf4', '#e9f2dd', '#f0ecda', '#e8edfa',
-    ];
-    const p2Colors = [
-      '#e5f2ff', '#e5f5f2', '#ecebff', '#e8f0fa', '#e8f4e7', '#f0eafa',
-      '#e2f3f7', '#f2efff', '#e2edf9', '#e5f5ed', '#e8ecfc', '#e2f2f3',
-      '#edf0fa', '#e7f4fb', '#e9f2eb', '#edeafd',
-    ];
-    const palette = item.farmCode === 'F2' ? p2Colors : p1Colors;
-    const standardBlocks = ['1', '1.1', '2', '3', '4', '5', '6', '7', '8',
-      '9', '10', '11', '12', '13', '14', '15'];
-    const blockColors = new Map([...new Set([...groups.values()].map((row) => row.block))]
-      .map((block) => {
-        const normalized = block.toLocaleUpperCase('es-CO') === '1-A' ? '1.1' : block;
-        const knownIndex = standardBlocks.indexOf(normalized);
-        const index = knownIndex >= 0 ? knownIndex : [...normalized]
-          .reduce((value, char) => (value * 31 + char.charCodeAt(0)) % palette.length, 0);
-        return [block, palette[index]];
-      }));
+    const palette = item.farmCode === 'F2' ? ['#bdd8f2', '#d0cef1'] : ['#c7e2b4', '#e4edaa'];
+    const colorBlock = (block) => block.toLocaleUpperCase('es-CO') === '1-A' ? '1.1' : block;
+    const blockColors = new Map([...new Set([...groups.values()].map((row) => colorBlock(row.block)))]
+      .sort(compareBlocks).map((block, index) => [block, palette[index % 2]]));
     const isFreedom = (variety) => /^FREEDOM(?:\s|$)/i.test(variety);
     const body = [...groups.values()].sort((a, b) => {
       if (isFreedom(a.variety) !== isFreedom(b.variety)) return isFreedom(a.variety) ? -1 : 1;
@@ -230,7 +213,7 @@
       const area = beds === null ? null : beds * 47.6;
       const coefficient = plants > 0 ? total / plants / months.length : null;
       const flowers = area > 0 ? total / area : null;
-      return `<tr class="reports-pivot-block" style="--block-row:${blockColors.get(block)}" data-capacity-farm="${item.farmCode}" data-capacity-variety="${escape(variety)}" data-capacity-block="${escape(block)}" data-total="${total}" data-months="${months.length}">
+      return `<tr class="reports-pivot-block" style="--block-row:${blockColors.get(colorBlock(block))}" data-capacity-farm="${item.farmCode}" data-capacity-variety="${escape(variety)}" data-capacity-block="${escape(block)}" data-total="${total}" data-months="${months.length}">
         <th>${escape(variety)}</th><td>${escape(block)}</td>
         <td><input class="reports-capacity-input" data-capacity-field="plants" type="number" min="0" max="10000000" step="1" value="${plants ?? ''}" aria-label="Plantas de ${escape(variety)} bloque ${escape(block)}" /></td>
         ${cells(values)}<td>${format(total)}</td><td data-output="coefficient">${decimal(coefficient)}</td>
