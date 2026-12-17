@@ -219,17 +219,21 @@ body.role-viewer #saveButton, body.role-viewer #saveSheetButton, body.role-viewe
 .reports-pivot td[data-output] { background: #f3f7e8; font-weight: 800; }
 .reports-pivot thead th:nth-last-child(-n+4), .reports-pivot tbody td:nth-last-child(-n+4) { color: #172a18; background: #f2ff3d; font-weight: 800; }
 .reports-pivot tbody td:nth-last-child(-n+4) .reports-capacity-input { color: #172a18; background: #fcffad; border-color: #899b18; }
-.reports-pivot-block td:nth-child(n+4):not(:nth-last-child(-n+4)) { font-size: 13px; font-weight: 900; }
+.reports-pivot-block td:nth-child(n+4):not(:nth-last-child(-n+4)) { color: #b42318; font-size: 13px; font-weight: 900; }
 .reports-pivot tbody th:first-child { position: sticky; left: 0; z-index: 2; color: var(--forest-900); background: var(--paper); }
 .reports-pivot tbody td:nth-child(2) { position: sticky; left: 145px; z-index: 2; }
 .reports-pivot thead th:first-child { left: 0; z-index: 4; }
 .reports-pivot thead th:nth-child(2) { left: 145px; z-index: 4; }
 .reports-pivot-block th { font-weight: 800; }
 .reports-pivot-block td:nth-child(2) { background: #fff2cf; font-weight: 800; }
+.reports-pivot tbody tr.reports-pivot-block > th, .reports-pivot tbody tr.reports-pivot-block > td { background: var(--block-row); }
+.reports-pivot tbody tr.reports-pivot-block .reports-capacity-input { background: rgba(255, 255, 255, .55); }
 .reports-pivot tfoot th, .reports-pivot tfoot td { background: var(--forest-800); color: #fff; font-weight: 800; }
 .farm-f2 .reports-pivot thead th:not(:nth-last-child(-n+4)), .farm-f2 .reports-pivot tfoot th, .farm-f2 .reports-pivot tfoot td { color: #fff; background: #1f5c92; }
 .reports-pivot tfoot td:nth-last-child(-n+4), .farm-f2 .reports-pivot tfoot td:nth-last-child(-n+4) { color: #172a18; background: #f2ff3d; }
 .farm-f2 h3, .farm-f2 h4 { color: #1f5c92; }
+.farm-f2 .reports-table-wrap { border-color: #a9c4da; }
+.farm-f2 .reports-individual .reports-table th { background: #1f5c92; }
 .reports-individual { margin-top: 16px; }
 .reports-individual summary { display: list-item; width: fit-content; padding: 9px 12px; border: 1px solid var(--line); border-radius: 8px; color: var(--forest-900); background: var(--leaf-pale); font-size: 12px; font-weight: 800; cursor: pointer; }
 .reports-individual .reports-table-wrap { margin-top: 10px; }
