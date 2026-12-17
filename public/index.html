@@ -300,6 +300,12 @@
             </form>
             <div id="reportsContent" hidden>
               <form id="reportsFilters" class="reports-filters">
+                <div class="reports-week-picker" role="group" aria-label="Consultar producción por semana">
+                  <label>Año de la semana<input id="reportsWeekYear" type="number" min="2000" max="2100" step="1" inputmode="numeric" /></label>
+                  <label>Semana<select id="reportsWeekNumber"></select></label>
+                  <button id="reportsUseWeek" class="button" type="button">Consultar semana elegida</button>
+                  <small id="reportsWeekPreview" class="reports-week-preview"></small>
+                </div>
                 <label class="reports-filter-from">Desde<input id="reportsFrom" type="date" required /><small id="reportsFromMonth" class="reports-date-month"></small></label>
                 <label class="reports-filter-to">Hasta<input id="reportsTo" type="date" required /><small id="reportsToMonth" class="reports-date-month"></small></label>
                 <label class="reports-filter-farm">Finca<select id="reportsFarm"><option value="">P1 y P2</option><option value="F1">P1</option><option value="F2">P2</option></select></label>

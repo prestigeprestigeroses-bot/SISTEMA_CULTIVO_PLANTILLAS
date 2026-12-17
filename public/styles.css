@@ -163,8 +163,12 @@ body.role-viewer #saveButton, body.role-viewer #saveSheetButton, body.role-viewe
 .reports-unlock-row { display: flex; gap: 8px; margin-top: 7px; }
 .reports-unlock input, .reports-filters input, .reports-filters select { min-width: 0; min-height: 42px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--paper); color: var(--ink); font: inherit; }
 .reports-unlock input { flex: 1; }
-.reports-filters { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); grid-template-areas: "from from to to farm block" "variety variety variety variety variety variety" "stage form field search search submit"; gap: 12px; align-items: start; padding: 17px; border: 1px solid var(--line); border-radius: 12px; background: var(--paper); }
+.reports-filters { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); grid-template-areas: "week week week week week week" "from from to to farm block" "variety variety variety variety variety variety" "stage form field search search submit"; gap: 12px; align-items: start; padding: 17px; border: 1px solid var(--line); border-radius: 12px; background: var(--paper); }
 .reports-filters label { min-width: 0; }
+.reports-week-picker { grid-area: week; display: flex; flex-wrap: wrap; align-items: end; gap: 9px; padding: 10px 12px; border: 1px solid #c9d9d0; border-radius: 9px; background: #f2f8f5; }
+.reports-week-picker label { width: 135px; }
+.reports-week-picker .button { min-height: 42px; }
+.reports-week-preview { align-self: center; color: var(--forest-800); font-size: 12px; font-weight: 700; }
 .reports-filter-from { grid-area: from; }
 .reports-filter-to { grid-area: to; }
 .reports-filter-farm { grid-area: farm; }
@@ -239,14 +243,16 @@ body.role-viewer #saveButton, body.role-viewer #saveSheetButton, body.role-viewe
 .reports-individual .reports-table-wrap { margin-top: 10px; }
 .reports-view [hidden] { display: none !important; }
 @media (max-width: 760px) {
-  .reports-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-areas: "from to" "farm block" "variety variety" "stage form" "field search" "submit submit"; }
+  .reports-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-areas: "week week" "from to" "farm block" "variety variety" "stage form" "field search" "submit submit"; }
   .reports-totals { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .reports-view .reports-totals { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .reports-totals strong { font-size: 21px; }
   .reports-unlock-row { flex-direction: column; }
 }
 @media (max-width: 520px) {
-  .reports-filters { grid-template-columns: minmax(0, 1fr); grid-template-areas: "from" "to" "farm" "block" "variety" "stage" "form" "field" "search" "submit"; gap: 9px; padding: 12px; }
+  .reports-filters { grid-template-columns: minmax(0, 1fr); grid-template-areas: "week" "from" "to" "farm" "block" "variety" "stage" "form" "field" "search" "submit"; gap: 9px; padding: 12px; }
+  .reports-week-picker label { flex: 1 1 105px; }
+  .reports-week-picker .button { flex: 1 1 100%; }
   .reports-variety-filter { gap: 8px; }
   .reports-variety-actions button { flex: 1 1 auto; }
 }

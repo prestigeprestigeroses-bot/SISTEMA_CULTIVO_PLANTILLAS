@@ -40,6 +40,58 @@
 
   field('reportsTo').value = localDate();
   field('reportsFrom').value = `${localDate().slice(0, 7)}-01`;
+  let selectedWeek = null;
+  const isoDate = (date) => date.toISOString().slice(0, 10);
+  const weekMonday = (year, week) => {
+    const monday = new Date(Date.UTC(year, 0, 4));
+    monday.setUTCDate(4 - (monday.getUTCDay() + 6) % 7 + (week - 1) * 7);
+    return monday;
+  };
+  const weeksInYear = (year) => Math.round(
+    (weekMonday(year + 1, 1) - weekMonday(year, 1)) / (7 * 86400000));
+  const currentIsoWeek = (dateText) => {
+    const monday = new Date(`${dateText}T00:00:00Z`);
+    monday.setUTCDate(monday.getUTCDate() - (monday.getUTCDay() + 6) % 7);
+    const thursday = new Date(monday);
+    thursday.setUTCDate(thursday.getUTCDate() + 3);
+    const year = thursday.getUTCFullYear();
+    return { year, week: Math.round((monday - weekMonday(year, 1)) / (7 * 86400000)) + 1 };
+  };
+  const weekDates = (year, week) => {
+    const monday = weekMonday(year, week);
+    const sunday = new Date(monday);
+    sunday.setUTCDate(sunday.getUTCDate() + 6);
+    return { from: isoDate(monday), to: isoDate(sunday) };
+  };
+  const shortDate = (value) => new Intl.DateTimeFormat('es-CO', {
+    day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC',
+  }).format(new Date(`${value}T00:00:00Z`));
+  function updateWeekPreview() {
+    const year = Number(field('reportsWeekYear').value);
+    const week = Number(field('reportsWeekNumber').value);
+    const valid = Number.isInteger(year) && year >= 2000 && year <= 2100 &&
+      Number.isInteger(week) && week >= 1 && week <= weeksInYear(year);
+    field('reportsUseWeek').disabled = !valid;
+    field('reportsWeekPreview').textContent = valid ?
+      `Del ${shortDate(weekDates(year, week).from)} al ${shortDate(weekDates(year, week).to)}` :
+      'Selecciona un año y una semana válidos.';
+  }
+  function updateWeekOptions(preferredWeek) {
+    const year = Number(field('reportsWeekYear').value);
+    const select = field('reportsWeekNumber');
+    const previous = preferredWeek || Number(select.value) || 1;
+    if (!Number.isInteger(year) || year < 2000 || year > 2100) {
+      select.innerHTML = '';
+    } else {
+      select.innerHTML = Array.from({ length: weeksInYear(year) }, (_, index) =>
+        `<option value="${index + 1}">Semana ${index + 1}</option>`).join('');
+      select.value = String(Math.min(previous, weeksInYear(year)));
+    }
+    updateWeekPreview();
+  }
+  const todayWeek = currentIsoWeek(localDate());
+  field('reportsWeekYear').value = String(todayWeek.year);
+  updateWeekOptions(todayWeek.week);
 
   function updateRangeLabels() {
     const from = field('reportsFrom').value;
@@ -53,7 +105,10 @@
     label.classList.toggle('invalid', Boolean(from && to && from > to));
     if (!from || !to) label.textContent = 'Selecciona las dos fechas para consultar el período.';
     else if (from > to) label.textContent = 'La fecha «Desde» debe ser anterior o igual a «Hasta».';
-    else if (from.slice(0, 7) === to.slice(0, 7)) {
+    else if (selectedWeek && from === weekDates(selectedWeek.year, selectedWeek.week).from &&
+      to === weekDates(selectedWeek.year, selectedWeek.week).to) {
+      label.textContent = `Semana ${selectedWeek.week} de ${selectedWeek.year}: ${shortDate(from)} al ${shortDate(to)}.`;
+    } else if (from.slice(0, 7) === to.slice(0, 7)) {
       label.textContent = `Mes elegido: ${monthLabel(from)} · días ${Number(from.slice(-2))} al ${Number(to.slice(-2))}.`;
     } else label.textContent = `Meses elegidos: ${monthLabel(from)} → ${monthLabel(to)}.`;
   }
@@ -434,9 +489,24 @@
     });
   });
   for (const id of ['reportsFrom', 'reportsTo']) {
-    field(id).addEventListener('input', updateRangeLabels);
-    field(id).addEventListener('change', updateRangeLabels);
+    field(id).addEventListener('input', () => { selectedWeek = null; updateRangeLabels(); });
+    field(id).addEventListener('change', () => { selectedWeek = null; updateRangeLabels(); });
   }
+  field('reportsWeekYear').addEventListener('input', () => updateWeekOptions());
+  field('reportsWeekNumber').addEventListener('change', updateWeekPreview);
+  field('reportsUseWeek').addEventListener('click', () => {
+    const year = Number(field('reportsWeekYear').value);
+    const week = Number(field('reportsWeekNumber').value);
+    if (!Number.isInteger(year) || year < 2000 || year > 2100 || !Number.isInteger(week) ||
+      week < 1 || week > weeksInYear(year)) return;
+    const dates = weekDates(year, week);
+    field('reportsFrom').value = dates.from;
+    field('reportsTo').value = dates.to;
+    selectedWeek = { year, week };
+    updateRangeLabels();
+    page = 1;
+    void load();
+  });
   field('reportsFarm').addEventListener('change', () => { page = 1; void load(); });
   field('reportsPrevious').addEventListener('click', () => { if (page > 1) { page -= 1; void load(); } });
   field('reportsNext').addEventListener('click', () => { page += 1; void load(); });
