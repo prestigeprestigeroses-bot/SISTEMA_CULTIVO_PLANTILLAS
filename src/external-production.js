@@ -101,9 +101,10 @@ function createExternalProduction({ urls = {}, timeZone = 'America/Bogota', Pool
     const bunchesSql = `SELECT COALESCE(NULLIF(UPPER(TRIM(variedad)), ''), 'SIN VARIEDAD') AS variety,
       COALESCE(bloque::text, 'SIN BLOQUE') AS block,
       COALESCE(NULLIF(UPPER(TRIM(tamano)), ''), 'SIN TAMAÑO') AS size,
+      COALESCE(NULLIF(TRIM(form), ''), 'SIN FORM') AS form,
       COUNT(DISTINCT NULLIF(TRIM(barcode), ''))::bigint AS bunches,
       COALESCE(SUM(COALESCE(tallos, 0)), 0)::bigint AS stems
-      FROM public.registros WHERE ${where} GROUP BY 1, 2, 3 ORDER BY 1, 2, 3`;
+      FROM public.registros WHERE ${where} GROUP BY 1, 2, 3, 4 ORDER BY 1, 2, 3, 4`;
     const pageValues = [...values, PAGE_SIZE, (filters.page - 1) * PAGE_SIZE];
     const rowsSql = `SELECT barcode, tipo, serial, variedad, bloque::text AS bloque, tamano, tallos,
       created_at, etapa, form_id, form, barcode_origen, es_reregistro, viaje${farmCode === 'F1' ? ', solicitud_escaneo' : ''}
@@ -122,7 +123,7 @@ function createExternalProduction({ urls = {}, timeZone = 'America/Bogota', Pool
       monthly: monthlyResult.rows.map((row) => ({ month: row.month, variety: row.variety,
         block: row.block, stems: Number(row.stems) })),
       bunches: bunchesResult.rows.map((row) => ({ variety: row.variety, block: row.block,
-        size: row.size, bunches: Number(row.bunches), stems: Number(row.stems) })),
+        size: row.size, form: row.form, bunches: Number(row.bunches), stems: Number(row.stems) })),
       rows: rowsResult.rows, pages: Math.max(1, Math.ceil(records / PAGE_SIZE)) };
   }
 
