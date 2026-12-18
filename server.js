@@ -174,10 +174,8 @@ app.get('/api/inventory/summary/:farmId/:year/:month', auth.requireRole('posthar
 }));
 
 async function inventoryHistoryView(farm, year, month, date) {
-  const dated = await db.getInventorySnapshot(farm.id, year, month, date);
-  if (dated.saved) return { ...dated, hasEntries: true, fullSnapshot: true };
-
-  // The current worksheet contains all 31 flower columns.
+  // The live worksheet can change after the first autosave of the day.
+  // Always read it for today, independently of the selected flower column.
   if (date === db.inventoryEntryDate()) {
     const entries = await db.getFarmInventories(farm.id, farm.code, year, month);
     const inventories = [];
@@ -194,6 +192,9 @@ async function inventoryHistoryView(farm, year, month, date) {
       saved: true, hasEntries: true, fullSnapshot: true, inventories,
       totalStems: inventories.reduce((sum, item) => sum + item.stems, 0) };
   }
+
+  const dated = await db.getInventorySnapshot(farm.id, year, month, date);
+  if (dated.saved) return { ...dated, hasEntries: true, fullSnapshot: true };
 
   // A monthly sheet or a set of edits cannot establish a past full inventory.
   // Return an explicit unavailable state when no dated copy exists.

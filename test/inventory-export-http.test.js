@@ -103,3 +103,19 @@ test('el total de la fecha roja incluye varios días de flor y conserva la copia
     { processed: {}, bulk: { '0:2': 2, '0:17': 3 }, guard: { '0:8': 1 } }, 2085, 11).stems);
   assert.ok(second.totalStems > first.totalStems);
 });
+
+test('el total de hoy refleja la planilla completa aunque exista una copia anterior al último cambio', async () => {
+  const template = inventoryTemplate('p2', 'F2');
+  const date = db.inventoryEntryDate();
+  const [year, month] = date.split('-').map(Number);
+  await db.saveInventory(2, 'p2', template, year, month, { bulk: { '0:2': 2, '0:17': 3 } });
+  await db.saveInventory(2, 'p2', template, year, month,
+    { bulk: { '0:2': 4, '0:17': 3 }, guard: { '0:8': 1 } }, new Date(), { capture: false });
+  const route = app._router.stack.find((layer) =>
+    layer.route?.path === '/api/inventory/snapshot/:farmId/:year/:month/:date').route.stack.at(-1).handle;
+  const res = { json(value) { this.value = value; } };
+  await route({ params: { farmId: '2', year, month, date }, query: { flowerDay: '17' } }, res, (error) => { throw error; });
+  const { inventoryMonthSummary } = require('../src/inventory');
+  assert.equal(res.value.totalStems, inventoryMonthSummary(template,
+    { processed: {}, bulk: { '0:2': 4, '0:17': 3 }, guard: { '0:8': 1 } }, year, month).stems);
+});

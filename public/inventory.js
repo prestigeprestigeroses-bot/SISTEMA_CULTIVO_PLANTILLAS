@@ -110,7 +110,7 @@
     const farmId = model.farmId;
     const selectedDate = model.date;
     const selectedDay = period().day;
-    ui.farmTotalCaption.textContent = `TOTAL TALLOS DE LA FINCA · INVENTARIO ${selectedDate}`;
+    ui.farmTotalCaption.textContent = `TOTAL FINCA · INVENTARIO DEL ${selectedDate} · DÍAS DE FLOR 1–31`;
     try {
       const result = await api(`/api/inventory/snapshot/${farmId}/${year}/${month}/${selectedDate}?flowerDay=${selectedDay}`, { cache: 'no-store' });
       if (farmId !== model.farmId || selectedDate !== model.date || selectedDay !== period().day) return;
@@ -118,7 +118,7 @@
       ui.farmBreakdown.textContent = !result.saved
         ? 'No hay copia completa guardada para esta fecha de inventario.'
         : result.fullSnapshot
-        ? `Planilla completa guardada el ${selectedDate}.\n${sectionBreakdown(result.inventories.map((item) => ({
+        ? `Suma de los 31 días de flor de esta única fecha de inventario.\n${sectionBreakdown(result.inventories.map((item) => ({
           ...item, label: model.templates.find((template) => template.key === item.key)?.label || item.key
         })), null)}`
         : result.legacySnapshot
