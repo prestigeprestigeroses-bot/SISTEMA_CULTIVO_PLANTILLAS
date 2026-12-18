@@ -119,3 +119,15 @@ test('el total de hoy refleja la planilla completa aunque exista una copia anter
   assert.equal(res.value.totalStems, inventoryMonthSummary(template,
     { processed: {}, bulk: { '0:2': 4, '0:17': 3 }, guard: { '0:8': 1 } }, year, month).stems);
 });
+
+test('Ramos histórico usa exclusivamente la fecha consultada', async () => {
+  const { inventoryTemplate, inventoryMonthSummary } = require('../src/inventory');
+  const template = inventoryTemplate('p1', 'F1');
+  await db.saveP1RamosDaily({ '12:0:B': 2 }, new Date('2084-11-12T16:00:00Z'), 12);
+  await db.saveP1RamosDaily({ '13:0:B': 7 }, new Date('2084-11-13T16:00:00Z'), 13);
+  for (const [date, data] of [['2084-11-12', { '12:0:B': 2 }], ['2084-11-13', { '13:0:B': 7 }]]) {
+    const snapshot = await db.getInventorySnapshot(1, 2084, 11, date);
+    const expected = inventoryMonthSummary(template, { processed: data, bulk: {}, guard: {} }, 2084, 11, { currentRamos: true });
+    assert.equal(snapshot.inventories.find((item) => item.key === 'p1').sections.processed.stems, expected.sections.processed.stems);
+  }
+});

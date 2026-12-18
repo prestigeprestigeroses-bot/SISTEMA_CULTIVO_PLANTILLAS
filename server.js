@@ -183,7 +183,7 @@ async function inventoryHistoryView(farm, year, month, date) {
       const template = inventoryTemplate(entry.key, farm.code);
       const data = { ...entry.data };
       if (entry.key === 'p1' && farm.code === 'F1') {
-        data.processed = await db.getP1RamosDaily();
+        data.processed = await db.getP1RamosDaily(new Date(), date);
       }
       const summary = inventoryMonthSummary(template, data, year, month, { currentRamos: entry.key === 'p1' });
       inventories.push({ key: entry.key, data, sections: summary.sections, stems: summary.stems });

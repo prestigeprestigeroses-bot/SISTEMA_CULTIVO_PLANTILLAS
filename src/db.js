@@ -402,7 +402,7 @@ async function completeInventorySnapshot(farmId, farmCode, year, month, saved, s
     saved.set(key, (await getInventory(farmId, key, year, month)).data);
   }
   if (farmCode === 'F1') {
-    const daily = await getP1RamosHistory(ramosBusinessDate());
+    const daily = await getP1RamosHistory(snapshotDate);
     if (daily !== null) {
       const existing = saved.get('p1') || blankInventory();
       saved.set('p1', { ...existing, processed: daily });
@@ -505,12 +505,14 @@ async function getInventorySnapshot(farmId, year, month, snapshotDate) {
     snapshot = rows[0]?.payload || null;
     recordedDate = rows[0]?.recorded_date || null;
   }
+  const dailyRamos = await getP1RamosHistory(snapshotDate);
   const inventories = (snapshot?.inventories || []).map((item) => {
     const source = templates[item.key];
     if (!source || !item.data) return item;
-    const summary = inventoryMonthSummary(inventoryTemplate(item.key, source.farmCode), item.data, year, month,
+    const data = item.key === 'p1' && dailyRamos !== null ? { ...item.data, processed: dailyRamos } : item.data;
+    const summary = inventoryMonthSummary(inventoryTemplate(item.key, source.farmCode), data, year, month,
       { currentRamos: item.key === 'p1' });
-    return { ...item, stems: summary.stems, sections: summary.sections };
+    return { ...item, data, stems: summary.stems, sections: summary.sections };
   });
   return { farmId: Number(farmId), year, month, snapshotDate, saved: Boolean(snapshot),
     recordedDate, inventories, totalStems: snapshot ? inventories.reduce((sum, item) => sum + item.stems, 0) : null };

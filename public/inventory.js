@@ -96,12 +96,16 @@
 
   function renderMetrics() {
     const result = summary();
-    if (!result) { ui.metrics.innerHTML = ''; return; }
-    ui.metrics.innerHTML = `<article><span>TALLOS TOTALES</span><strong>${format(result.totals.stems)}</strong></article>
-      <article><span>FLOR ROJA</span><strong>${format(result.totals.red)}</strong></article>
-      <article><span>FLOR DE COLOR</span><strong>${format(result.totals.color)}</strong></article>
-      <article><span>CANTIDADES SIN CONVERSIÓN</span><strong>${format(result.totals.unweighted)}</strong></article>`;
+    const inventories = model.farmSummary?.inventories;
+    ui.metrics.innerHTML = inventories ? inventories.flatMap((item) =>
+      Object.entries(item.sections || {}).map(([section, totals]) => {
+        const label = item.key === 'p1_p2' ? item.label :
+          `${sectionNames[section]} · ${item.label || ''}`;
+        return `<article><span>${escapeHtml(label.toUpperCase())}</span><strong>${format(totals.stems)}</strong><small>tallos</small></article>`;
+      })).join('') : '';
+    if (result) {
     ui.save.textContent = model.historical ? 'Consulta histórica' : model.dirty ? '✓ Guardar cambios' : model.saved ? '✓ Guardado' : '✓ Guardar inventario';
+    }
   }
 
   async function loadFarmSummary() {
@@ -114,6 +118,10 @@
     try {
       const result = await api(`/api/inventory/snapshot/${farmId}/${year}/${month}/${selectedDate}?flowerDay=${selectedDay}`, { cache: 'no-store' });
       if (farmId !== model.farmId || selectedDate !== model.date || selectedDay !== period().day) return;
+      model.farmSummary = result.saved ? { inventories: result.inventories.map((item) => ({
+        ...item, label: model.templates.find((template) => template.key === item.key)?.label || item.key
+      })) } : null;
+      renderMetrics();
       ui.farmTotal.textContent = result.totalStems === null ? '—' : format(result.totalStems);
       ui.farmBreakdown.textContent = !result.saved
         ? 'No hay copia completa guardada para esta fecha de inventario.'
@@ -133,6 +141,7 @@
     } catch (error) {
       if (farmId !== model.farmId || selectedDate !== model.date) return;
       model.farmSummary = null;
+      renderMetrics();
       ui.farmTotal.textContent = '—';
       ui.farmBreakdown.textContent = error.message;
     }
