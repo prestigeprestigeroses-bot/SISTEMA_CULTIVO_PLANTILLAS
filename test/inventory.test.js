@@ -107,8 +107,8 @@ test('estado diario conserva el total con que quedó el inventario de cada finca
   assert.equal((await db.getInventorySnapshot(1, 2045, 7, '2045-07-28')).totalStems, ownStems + transferStems);
   assert.equal((await db.getInventorySnapshot(1, 2045, 7, '2045-07-28')).inventories.find((item) => item.key === 'p1').data.processed['28:0:B'], 2);
   assert.equal((await db.getInventorySnapshot(1, 2045, 7, '2045-07-29')).inventories.find((item) => item.key === 'p1').data.processed['29:0:B'], 3);
-  assert.equal((await db.getInventorySnapshot(1, 2045, 7, '2045-07-30')).recordedDate, '2045-07-29');
-  assert.equal((await db.getInventorySnapshot(1, 2045, 7, '2045-07-30')).totalStems, ownStems + transferStems + 6);
+  assert.equal((await db.getInventorySnapshot(1, 2045, 7, '2045-07-30')).recordedDate, null);
+  assert.equal((await db.getInventorySnapshot(1, 2045, 7, '2045-07-30')).saved, false);
 });
 
 test('P1 ofrece dos inventarios, pero flor que amanece de P2 solo tiene granel', () => {

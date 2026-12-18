@@ -121,7 +121,7 @@
         const adjusted = summaryForFlowerDay(snapshot.inventories, snapshot.totalStems, Number(snapshot.recordedDate?.slice(-2)));
         ui.farmTotal.textContent = snapshot.saved ? format(adjusted.total) : '—';
         ui.farmBreakdown.textContent = snapshot.saved
-          ? `${snapshot.monthlyFallback ? 'Planilla mensual (sin cierre diario guardado)' : `Cierre: ${snapshot.recordedDate}`}\n${sectionBreakdown(adjusted.inventories.map((item) => ({ ...item, label: model.templates.find((template) => template.key === item.key)?.label || item.key })), period().day)}`
+          ? `${snapshot.monthlyFallback ? 'Datos de la planilla mensual disponibles. No existe un cierre diario para esta fecha; estos valores pueden incluir cambios posteriores.' : `Cierre: ${snapshot.recordedDate}`}\n${sectionBreakdown(adjusted.inventories.map((item) => ({ ...item, label: model.templates.find((template) => template.key === item.key)?.label || item.key })), period().day)}`
           : 'No hay cierre de inventario guardado para esta fecha.';
         return;
       }
@@ -267,7 +267,9 @@
       return;
     }
     const result = summary();
-    const historyNote = model.historical ? `<p class="inventory-history-note">Inventario guardado al ${escapeHtml(model.snapshot?.recordedDate || model.date)} · Total mensual hasta esa fecha: ${format(model.snapshot?.totalStems)} tallos · Solo lectura.</p>` : '';
+    const historyNote = model.historical ? `<p class="inventory-history-note">${model.snapshot?.monthlyFallback
+      ? 'Planilla mensual guardada · Sin copia del cierre para la fecha seleccionada. Los datos pueden incluir cambios posteriores.'
+      : `Inventario guardado al ${escapeHtml(model.snapshot?.recordedDate || model.date)} · Total: ${format(model.snapshot?.totalStems)} tallos`} · Solo lectura.</p>` : '';
     const captureMonth = new Intl.DateTimeFormat('es-CO', { month: 'long', year: 'numeric' }).format(new Date(period().year, period().month - 1, 1));
     ui.editor.innerHTML = `${historyNote}<section class="inventory-card inventory-template-${model.key}"><h2>${sectionNames[model.section]} · ${escapeHtml(model.template.label)}</h2><div class="inventory-selected-date">Flor: día ${period().day} · Planilla: ${captureMonth}</div>${model.section === 'processed' ? processedEditor(result) : gridEditor(result)}${model.monthView ? mobileMonthEditor() : ''}</section>`;
     ui.view.classList.toggle('inventory-month-mode', model.monthView);
