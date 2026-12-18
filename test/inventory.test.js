@@ -1,4 +1,13 @@
 const test = require('node:test');
+
+test('Ramos P1 se cuenta una sola vez por inventario diario', () => {
+  const { inventoryTemplate, inventoryMonthSummary } = require('../src/inventory');
+  const template = inventoryTemplate('p1', 'F1');
+  const data = { processed: { '16:0:B': 100, '17:0:B': 2 }, bulk: {}, guard: {} };
+  const result = inventoryMonthSummary(template, data, 2026, 12, { currentRamos: true });
+  const latest = inventoryMonthSummary(template, { ...data, processed: { '17:0:B': 2 } }, 2026, 12);
+  assert.equal(result.sections.processed.stems, latest.sections.processed.stems);
+});
 const assert = require('node:assert/strict');
 const { templates, inventoryTemplate, blankInventory, inventoryDays, carryInventoryToNewMonth, normalizeInventory, inventorySummary, inventoryMonthSummary } = require('../src/inventory');
 const db = require('../src/db');
@@ -104,7 +113,7 @@ test('estado diario conserva el total con que quedó el inventario de cada finca
   own.processed['29:0:B'] = 3;
   await db.saveInventory(1, 'p1', p1, 2045, 7, own, later);
   assert.equal((await db.getInventorySnapshot(1, 2045, 7, '2045-07-29')).totalStems,
-    inventoryMonthSummary(p1, own, 2045, 7).stems + transferStems);
+    inventoryMonthSummary(p1, own, 2045, 7, { currentRamos: true, processedDay: 29 }).stems + transferStems);
   assert.equal((await db.getInventorySnapshot(1, 2045, 7, '2045-07-28')).totalStems, ownStems + transferStems);
   assert.equal((await db.getInventorySnapshot(1, 2045, 7, '2045-07-28')).inventories.find((item) => item.key === 'p1').data.processed['28:0:B'], 2);
   assert.equal((await db.getInventorySnapshot(1, 2045, 7, '2045-07-29')).inventories.find((item) => item.key === 'p1').data.processed['29:0:B'], 3);

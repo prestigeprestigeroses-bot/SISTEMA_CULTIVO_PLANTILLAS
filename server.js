@@ -96,7 +96,7 @@ async function farmInventorySummary(farm, year, month, processedDay = Number(db.
   const list = inventories.map(({ key, data, saved }) => {
     const template = inventoryTemplate(key, farm.code);
     return { key, label: template.label, saved,
-      summary: inventoryMonthSummary(template, data, year, month, { processedDay }) };
+      summary: inventoryMonthSummary(template, data, year, month, { processedDay, currentRamos: key === 'p1' }) };
   });
   return { farmId: farm.id, year, month, processedDay, inventories: list,
     totalStems: list.reduce((sum, item) => sum + item.summary.stems, 0) };
@@ -183,9 +183,9 @@ async function inventoryHistoryView(farm, year, month, date) {
       const template = inventoryTemplate(entry.key, farm.code);
       const data = { ...entry.data };
       if (entry.key === 'p1' && farm.code === 'F1') {
-        data.processed = { ...data.processed, ...await db.getP1RamosDaily() };
+        data.processed = await db.getP1RamosDaily();
       }
-      const summary = inventoryMonthSummary(template, data, year, month);
+      const summary = inventoryMonthSummary(template, data, year, month, { currentRamos: entry.key === 'p1' });
       inventories.push({ key: entry.key, data, sections: summary.sections, stems: summary.stems });
     }
     return { farmId: Number(farm.id), year, month, snapshotDate: date, recordedDate: date,

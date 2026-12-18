@@ -100,7 +100,8 @@ function addInventorySection(workbook, farm, period, template, data, section, ye
         day === 'FN' ? null : item.stemsPerBunch, day === 'FN' ? value : item.stemsPerBunch === null ? null : value * item.stemsPerBunch]);
     }
   }
-  const monthSummary = inventoryMonthSummary(template, data, year, month).sections[section];
+  const monthSummary = inventoryMonthSummary(template, data, year, month,
+    { currentRamos: processedDay === undefined && template.farmCode === 'F1' && template.label === 'Inventario P1' }).sections[section];
   if (section === 'processed' && processedDay !== undefined) {
     const current = inventoryMonthSummary(template, data, year, month, { processedDay }).sections.processed;
     appendTotals(sheet, `TOTAL DÍA ${processedDay}`, [null, null, null, current.units, null, current.stems]);
@@ -119,7 +120,7 @@ async function buildInventoryWorkbook({ farm, template, year, month, data, proce
   const normalized = normalizeInventory(template, year, month, data);
   const workbook = newWorkbook();
   const period = `${year}-${String(month).padStart(2, '0')}${template.processed && processedDay !== undefined ? ` · Ramos día ${processedDay}` : ''}`;
-  const summary = inventoryMonthSummary(template, normalized, year, month, { processedDay });
+  const summary = inventoryMonthSummary(template, normalized, year, month, { processedDay, currentRamos: template.farmCode === 'F1' && template.label === 'Inventario P1' });
   const sheet = setupSheet(workbook, 'Resumen', `INVENTARIO · ${template.label.toUpperCase()}`, farm, period,
     ['SECCIÓN', 'TALLOS', 'TABACOS / UNIDADES', 'FN TALLOS', 'SIN CONVERSIÓN']);
   for (const section of availableSections(template)) {

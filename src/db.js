@@ -63,7 +63,8 @@ async function getP1RamosHistory(date) {
 async function saveP1RamosDaily(input, instant = new Date(), flowerDay = Number(inventoryEntryDate(instant).slice(-2))) {
   const date = ramosBusinessDate(instant);
   const [year, month] = date.split('-').map(Number);
-  const data = normalizeInventory(inventoryTemplate('p1', 'F1'), year, month, { processed: input });
+  const current = Object.fromEntries(Object.entries(input || {}).filter(([key]) => key.split(':')[0] === String(flowerDay)));
+  const data = normalizeInventory(inventoryTemplate('p1', 'F1'), year, month, { processed: current });
   const entryDate = inventoryEntryDate(instant);
   if (!pool) {
     const previous = { processed: memory.dailyP1Ramos.get(date) || {} };
@@ -404,7 +405,7 @@ async function completeInventorySnapshot(farmId, farmCode, year, month, saved, s
     const daily = await getP1RamosHistory(ramosBusinessDate());
     if (daily !== null) {
       const existing = saved.get('p1') || blankInventory();
-      saved.set('p1', { ...existing, processed: { ...existing.processed, ...daily } });
+      saved.set('p1', { ...existing, processed: daily });
     }
   }
   return inventorySnapshot(farmId, farmCode, year, month, saved, snapshotDate);
@@ -416,7 +417,7 @@ function inventorySnapshot(farmId, farmCode, year, month, savedInventories, snap
     .map(([key]) => {
       const template = inventoryTemplate(key, farmCode);
       const data = savedInventories.get(key) || blankInventory();
-      const summary = inventoryMonthSummary(template, data, year, month);
+      const summary = inventoryMonthSummary(template, data, year, month, { currentRamos: key === 'p1' });
       return { key, stems: summary.stems, sections: summary.sections,
         data: JSON.parse(JSON.stringify(data)) };
     });
@@ -507,7 +508,8 @@ async function getInventorySnapshot(farmId, year, month, snapshotDate) {
   const inventories = (snapshot?.inventories || []).map((item) => {
     const source = templates[item.key];
     if (!source || !item.data) return item;
-    const summary = inventoryMonthSummary(inventoryTemplate(item.key, source.farmCode), item.data, year, month);
+    const summary = inventoryMonthSummary(inventoryTemplate(item.key, source.farmCode), item.data, year, month,
+      { currentRamos: item.key === 'p1' });
     return { ...item, stems: summary.stems, sections: summary.sections };
   });
   return { farmId: Number(farmId), year, month, snapshotDate, saved: Boolean(snapshot),

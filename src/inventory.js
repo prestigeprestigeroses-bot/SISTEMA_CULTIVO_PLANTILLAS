@@ -110,8 +110,17 @@ function inventorySummary(template, data, section, selectedDay) {
   return { details, totals };
 }
 
-function inventoryMonthSummary(template, data, year, month, { processedDay } = {}) {
+function inventoryMonthSummary(template, data, year, month, { processedDay, currentRamos = false } = {}) {
   const normalized = normalizeInventory(template, year, month, data);
+  // Ramos P1 is a single daily balance. Older sheets may contain copies
+  // under several flower-day keys; count each presentation once.
+  if (currentRamos && template.processed) {
+    const latest = processedDay || Math.max(1, ...Object.keys(normalized.processed).map((key) => Number(key.split(':')[0])));
+    const entries = Object.entries(normalized.processed).filter(([key]) => Number(key.split(':')[0]) === latest);
+    const balance = {};
+    for (const [key, value] of entries) balance[`1:${key.split(':').slice(1).join(':')}`] = value;
+    normalized.processed = balance;
+  }
   const sections = availableSections(template);
   const days = inventoryDays(template, year, month);
   if (processedDay !== undefined && (!Number.isInteger(processedDay) || processedDay < 1 || processedDay > days)) {
@@ -123,7 +132,9 @@ function inventoryMonthSummary(template, data, year, month, { processedDay } = {
   const bySection = Object.fromEntries(sections.map((section) => {
     const sectionVarieties = new Map();
     const summaries = section === 'processed'
-      ? (processedDay === undefined
+      ? (currentRamos
+        ? [inventorySummary(template, normalized, section, 1)]
+        : processedDay === undefined
         ? Array.from({ length: days }, (_, day) => inventorySummary(template, normalized, section, day + 1))
         : [inventorySummary(template, normalized, section, processedDay)])
       : [inventorySummary(template, normalized, section, 1)];
