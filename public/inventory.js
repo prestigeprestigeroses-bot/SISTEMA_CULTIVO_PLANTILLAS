@@ -121,7 +121,7 @@
         const adjusted = summaryForFlowerDay(snapshot.inventories, snapshot.totalStems, Number(snapshot.recordedDate?.slice(-2)));
         ui.farmTotal.textContent = snapshot.saved ? format(adjusted.total) : '—';
         ui.farmBreakdown.textContent = snapshot.saved
-          ? `Cierre: ${snapshot.recordedDate}\n${sectionBreakdown(adjusted.inventories.map((item) => ({ ...item, label: model.templates.find((template) => template.key === item.key)?.label || item.key })), period().day)}`
+          ? `${snapshot.monthlyFallback ? 'Planilla mensual (sin cierre diario guardado)' : `Cierre: ${snapshot.recordedDate}`}\n${sectionBreakdown(adjusted.inventories.map((item) => ({ ...item, label: model.templates.find((template) => template.key === item.key)?.label || item.key })), period().day)}`
           : 'No hay cierre de inventario guardado para esta fecha.';
         return;
       }
