@@ -24,4 +24,31 @@ function captureInventory(flat = {}) {
   return data;
 }
 
-module.exports = { inventoryChanges, captureInventory };
+// Save the selected flower column under the actual inventory entry date.
+function flowerDayCapture(data, sections, flowerDay, previous = {}) {
+  const changes = {};
+  for (const section of sections) {
+    const matches = (key) => section === 'processed' ? key.split(':')[0] === String(flowerDay) :
+      key.split(':')[1] === String(flowerDay) || key.split(':')[1] === 'FN';
+    for (const key of new Set([...Object.keys(previous[section] || {}), ...Object.keys(data[section] || {})])) {
+      if (matches(key)) changes[`${section}|${key}`] = Number(data[section]?.[key] || 0);
+    }
+  }
+  return changes;
+}
+
+function selectFlowerDay(data, day) {
+  return {
+    processed: Object.fromEntries(Object.entries(data.processed || {}).filter(([key]) => key.split(':')[0] === String(day))),
+    bulk: Object.fromEntries(Object.entries(data.bulk || {}).filter(([key]) => key.split(':')[1] === String(day))),
+    guard: Object.fromEntries(Object.entries(data.guard || {}).filter(([key]) => key.split(':')[1] === String(day))),
+  };
+}
+
+function previousFlowerDay(date) {
+  const previous = new Date(`${date}T12:00:00Z`);
+  previous.setUTCDate(previous.getUTCDate() - 1);
+  return previous.getUTCDate();
+}
+
+module.exports = { inventoryChanges, captureInventory, flowerDayCapture, selectFlowerDay, previousFlowerDay };

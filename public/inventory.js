@@ -30,9 +30,9 @@
   };
 
   function localDate() {
-    const now = new Date();
-    const local = new Date(now.getTime() - now.getTimezoneOffset() * 60000);
-    return local.toISOString().slice(0, 10);
+    const parts = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: 'America/Bogota',
+      year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date()).map((part) => [part.type, part.value]));
+    return `${parts.year}-${parts.month}-${parts.day}`;
   }
 
   function period() {
@@ -72,7 +72,7 @@
           else stems += count * column.stems;
         }
       } else {
-        for (let day = 1; day <= period().days; day += 1) units += amount(section, row, day);
+        units = amount(section, row, period().day);
         if (item.stemsPerBunch === null) unweighted = units;
         else stems = units * item.stemsPerBunch;
         if (section === 'bulk') {
@@ -110,16 +110,16 @@
     const farmId = model.farmId;
     const selectedDate = model.date;
     const selectedDay = period().day;
-    ui.farmTotalCaption.textContent = `TOTAL TALLOS INGRESADOS EN ESTA FINCA · ${selectedDate}`;
+    ui.farmTotalCaption.textContent = `TOTAL TALLOS DE LA FINCA · INVENTARIO ${selectedDate}`;
     try {
-      const result = model.historical && model.snapshot ? model.snapshot :
-        await api(`/api/inventory/snapshot/${farmId}/${year}/${month}/${selectedDate}`, { cache: 'no-store' });
+      const result = await api(`/api/inventory/snapshot/${farmId}/${year}/${month}/${selectedDate}?flowerDay=${selectedDay}`, { cache: 'no-store' });
       if (farmId !== model.farmId || selectedDate !== model.date || selectedDay !== period().day) return;
       ui.farmTotal.textContent = format(result.totalStems);
+      if (result.legacySnapshot) ui.farmTotal.textContent = format(result.historicalTotalStems);
       ui.farmBreakdown.textContent = result.legacySnapshot
-        ? `Copia histórica disponible: ${format(result.historicalTotalStems)} tallos. El ingreso exacto de esa fecha no se puede separar de la copia.`
+        ? 'Total de la copia histórica guardada para esta fecha.'
         : result.monthlyFallback
-        ? 'Sin ingreso fechado disponible. Puedes consultar la planilla mensual histórica debajo.'
+        ? `Total de la columna de flor día ${result.flowerDay} en la planilla mensual histórica.`
         : result.hasEntries
         ? `${result.legacySnapshot ? 'Copia histórica de esa fecha. Puede incluir datos anteriores.' : `Ingresado el ${selectedDate}.`}\n${sectionBreakdown(result.inventories.map((item) => ({
           ...item, label: model.templates.find((template) => template.key === item.key)?.label || item.key
@@ -209,7 +209,6 @@
     const rows = model.template[section];
     const visibleRows = rows.map((item, row) => ({ item, row })).filter(({ item }) => !item.retired);
     const days = period().days;
-    model.gridDay = period().day;
     const displayDays = section === 'bulk' ? 31 : days;
     const headers = Array.from({ length: displayDays }, (_, i) => `<th class="${i + 1 === model.gridDay ? 'inventory-selected-day' : ''}">${i + 1}</th>`).join('');
     const fnHeader = isBulk ? '<th class="inventory-fn-heading" title="Fin de corte: ingresar tallos, no tabacos">FN<small>TALLOS</small></th>' : '';
@@ -299,7 +298,7 @@
       model.template = response.template;
       model.businessDate = response.businessDate || null;
       if (model.historical) {
-        model.snapshot = await api(`/api/inventory/snapshot/${model.farmId}/${year}/${month}/${model.date}`, { cache: 'no-store' });
+      model.snapshot = await api(`/api/inventory/snapshot/${model.farmId}/${year}/${month}/${model.date}?flowerDay=${period().day}`, { cache: 'no-store' });
         model.data = model.snapshot.inventories.find((item) => item.key === model.key)?.data ||
           model.snapshot.monthlyInventories?.find((item) => item.key === model.key)?.data || null;
         if (model.snapshot.monthlyFallback) {
@@ -314,14 +313,7 @@
       model.dirtySections.clear();
       model.variety = 0;
       model.process = null;
-      if (model.historical) {
-        const flowerDays = [...new Set(Object.keys(model.data?.processed || {})
-          .map((key) => Number(key.split(':')[0])).filter((day) => day >= 1 && day <= 31))].sort((a, b) => a - b);
-        model.gridDay = flowerDays.includes(period().calendarDay) || !flowerDays.length
-          ? period().calendarDay : flowerDays.at(-1);
-      } else {
-        model.gridDay = model.businessDate ? Number(model.businessDate.slice(-2)) : period().calendarDay;
-      }
+      model.gridDay = model.gridDay || period().calendarDay;
       renderTabs();
       renderEditor();
       ui.save.disabled = model.historical;
@@ -377,12 +369,13 @@
       let response;
       if (daily && sections.includes('processed')) {
         response = await api('/api/inventory/p1-ramos-daily', { method: 'PUT', headers,
-          body: JSON.stringify({ businessDate, processed: JSON.parse(payload).processed }) });
+          body: JSON.stringify({ businessDate, flowerDay: period().day, processed: JSON.parse(payload).processed }) });
       }
       if (!daily || sections.some((section) => section !== 'processed')) {
         const data = JSON.parse(payload);
         if (daily) delete data.processed;
-        response = await api(`/api/inventory/${farmId}/${key}/${year}/${month}`, {
+        const query = new URLSearchParams({ flowerDay: String(period().day), sections: sections.join(',') });
+        response = await api(`/api/inventory/${farmId}/${key}/${year}/${month}?${query}`, {
           method: 'PUT', headers, body: JSON.stringify(data),
         });
       }
@@ -416,7 +409,6 @@
     const businessChanged = response.businessDate !== model.businessDate && Boolean(response.businessDate);
     if (businessChanged) {
       model.businessDate = response.businessDate;
-      model.gridDay = Number(response.businessDate.slice(-2));
       renderTabs();
     }
     if (businessChanged || JSON.stringify(model.data) !== JSON.stringify(response.data) ||
@@ -471,16 +463,18 @@
       model.date = oldDate; renderTabs(); return;
     }
     model.date = nextDate;
+    model.gridDay = null;
     model.historical = nextDate < localDate();
     if (oldMonth !== nextMonth) model.farmSummary = null;
     await loadTemplate();
   });
-  ui.day.addEventListener('change', () => {
+  ui.day.addEventListener('change', async () => {
     const day = Number(ui.day.value);
     if (!Number.isInteger(day) || day < 1 || day > 31) return;
+    if (!(await autosave.flush())) { renderTabs(); return; }
     model.gridDay = day;
-    renderEditor();
-    void loadFarmSummary();
+    if (model.historical) void loadTemplate();
+    else { renderEditor(); void loadFarmSummary(); }
   });
   ui.editor.addEventListener('change', (event) => {
     if (event.target.id === 'inventoryVariety') model.variety = Number(event.target.value);
@@ -521,7 +515,7 @@
     const url = allFarm
       ? `/api/reports/inventory-summary/${model.farmId}/${year}/${month}.xlsx`
       : `/api/reports/inventory/${model.farmId}/${model.key}/${year}/${month}.xlsx`;
-    window.location.href = `${url}?date=${encodeURIComponent(model.date)}`;
+    window.location.href = `${url}?date=${encodeURIComponent(model.date)}&flowerDay=${period().day}`;
     showToast('Preparando archivo Excel…');
   }
   ui.export.addEventListener('click', () => exportInventory(false));

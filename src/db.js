@@ -4,7 +4,7 @@ const { blankFieldData, normalizeFieldData } = require('./field-data');
 const { isoWeekStart } = require('./week');
 const { templates, inventoryTemplate, inventoryCarriesOver, carryInventoryToNewMonth, blankInventory, normalizeInventory, inventoryMonthSummary } = require('./inventory');
 const { P1_CAPACITY, capacityKey, validateCapacityInput } = require('./report-capacity');
-const { inventoryChanges, captureInventory } = require('./inventory-capture');
+const { inventoryChanges, captureInventory, flowerDayCapture } = require('./inventory-capture');
 
 const connectionString = process.env.DATABASE_URL;
 const pool = connectionString
@@ -60,14 +60,15 @@ async function getP1RamosHistory(date) {
   return rows[0]?.payload ?? null;
 }
 
-async function saveP1RamosDaily(input, instant = new Date()) {
+async function saveP1RamosDaily(input, instant = new Date(), flowerDay = Number(inventoryEntryDate(instant).slice(-2))) {
   const date = ramosBusinessDate(instant);
   const [year, month] = date.split('-').map(Number);
   const data = normalizeInventory(inventoryTemplate('p1', 'F1'), year, month, { processed: input });
   const entryDate = inventoryEntryDate(instant);
   if (!pool) {
     const previous = { processed: memory.dailyP1Ramos.get(date) || {} };
-    recordMemoryCapture(1, 'p1', year, month, entryDate, inventoryChanges(previous, data, ['processed']));
+    recordMemoryCapture(1, 'p1', year, month, entryDate,
+      flowerDayCapture(data, ['processed'], flowerDay, previous));
     memory.dailyP1Ramos.set(date, data.processed);
   } else {
     const client = await pool.connect();
@@ -77,7 +78,7 @@ async function saveP1RamosDaily(input, instant = new Date()) {
       const previous = await client.query('SELECT payload FROM p1_ramos_daily WHERE business_date = $1', [date]);
       const farm = await client.query("SELECT id FROM farms WHERE code = 'F1'");
       await recordCapture(client, farm.rows[0].id, 'p1', year, month, entryDate,
-        inventoryChanges({ processed: previous.rows[0]?.payload || {} }, data, ['processed']));
+        flowerDayCapture(data, ['processed'], flowerDay, { processed: previous.rows[0]?.payload || {} }));
       await client.query(`INSERT INTO p1_ramos_daily (business_date, payload) VALUES ($1, $2::jsonb)
         ON CONFLICT (business_date) DO UPDATE SET payload = EXCLUDED.payload, updated_at = NOW()`,
       [date, JSON.stringify(data.processed)]);
@@ -399,7 +400,7 @@ function inventorySnapshot(farmId, farmCode, year, month, savedInventories, snap
     totalStems: inventories.reduce((sum, item) => sum + item.stems, 0) };
 }
 
-async function saveInventory(farmId, templateKey, template, year, month, input, recordedAt = new Date(), { capture = true } = {}) {
+async function saveInventory(farmId, templateKey, template, year, month, input, recordedAt = new Date(), { capture = true, flowerDay, sections } = {}) {
   const data = normalizeInventory(template, year, month, input);
   const key = `${farmId}:${templateKey}:${year}:${month}`;
   const snapshotDate = inventoryEntryDate(recordedAt);
@@ -408,7 +409,8 @@ async function saveInventory(farmId, templateKey, template, year, month, input, 
     const existing = memory.inventoryMonths.get(key) || blankInventory();
     const changed = Object.fromEntries(Object.entries(data).filter(([section]) => Object.hasOwn(input, section)));
     const stored = { ...existing, ...changed };
-    if (capture) recordMemoryCapture(farmId, templateKey, year, month, snapshotDate, inventoryChanges(existing, stored));
+    if (capture) recordMemoryCapture(farmId, templateKey, year, month, snapshotDate, flowerDay
+      ? flowerDayCapture(stored, sections || Object.keys(input), flowerDay, existing) : inventoryChanges(existing, stored));
     memory.inventoryMonths.set(key, JSON.parse(JSON.stringify(stored)));
     const saved = new Map();
     for (const [inventoryKey] of Object.entries(templates)) {
@@ -429,7 +431,8 @@ async function saveInventory(farmId, templateKey, template, year, month, input, 
       const existing = rows[0]?.payload || blankInventory();
       const stored = template.sections ? { ...existing, ...data } :
         { ...existing, ...Object.fromEntries(Object.entries(data).filter(([section]) => Object.hasOwn(input, section))) };
-      if (capture) await recordCapture(client, farmId, templateKey, year, month, snapshotDate, inventoryChanges(existing, stored));
+      if (capture) await recordCapture(client, farmId, templateKey, year, month, snapshotDate, flowerDay
+        ? flowerDayCapture(stored, sections || Object.keys(input), flowerDay, existing) : inventoryChanges(existing, stored));
       await client.query(`
         INSERT INTO monthly_inventories (farm_id, template_key, inventory_year, inventory_month, payload)
         VALUES ($1, $2, $3, $4, $5::jsonb)

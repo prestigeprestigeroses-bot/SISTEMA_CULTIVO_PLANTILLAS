@@ -59,18 +59,19 @@ test('consulta genera el Excel total finca de un cierre anterior', async () => {
 
 test('la consulta recupera una copia fechada anterior a las capturas y deja en cero un día sin copia', async () => {
   await db.saveInventory(2, 'p2', inventoryTemplate('p2', 'F2'), 2087, 11,
-    { bulk: { '0:28': 3 } }, new Date('2087-11-12T15:00:00Z'), { capture: false });
+    { bulk: { '0:11': 3 } }, new Date('2087-11-12T15:00:00Z'), { capture: false });
   const route = app._router.stack.find((layer) =>
     layer.route?.path === '/api/inventory/snapshot/:farmId/:year/:month/:date')
     .route.stack.at(-1).handle;
   async function query(date) {
     const res = { json(value) { this.value = value; } };
-    await route({ params: { farmId: '2', year: '2087', month: '11', date } }, res, (error) => { throw error; });
+    await route({ params: { farmId: '2', year: '2087', month: '11', date },
+      query: { flowerDay: date.endsWith('12') ? '11' : '13' } }, res, (error) => { throw error; });
     return res.value;
   }
   const previous = await query('2087-11-12');
   assert.equal(previous.legacySnapshot, true);
-  assert.equal(previous.totalStems, 0);
+  assert.equal(previous.totalStems, 3 * inventoryTemplate('p2', 'F2').bulk[0].stemsPerBunch);
   assert.equal(previous.historicalTotalStems, 3 * inventoryTemplate('p2', 'F2').bulk[0].stemsPerBunch);
   assert.equal((await query('2087-11-13')).totalStems, 0);
 });

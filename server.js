@@ -7,6 +7,7 @@ const { buildProjectionWorkbook } = require('./src/excel');
 const { assertWeek, isoWeekStart } = require('./src/week');
 const { derivedFieldData } = require('./src/field-data');
 const { templates, inventoryTemplate, normalizeInventory, inventorySummary, inventoryMonthSummary } = require('./src/inventory');
+const { selectFlowerDay } = require('./src/inventory-capture');
 const { buildFieldWorkbook, buildInventoryWorkbook, buildFarmInventoryWorkbook } = require('./src/reports');
 const { createAuth } = require('./src/auth');
 const { createReportsAuth } = require('./src/reports-auth');
@@ -172,14 +173,24 @@ app.get('/api/inventory/summary/:farmId/:year/:month', auth.requireRole('posthar
   res.json(await farmInventorySummary(farm, year, month));
 }));
 
-async function inventoryHistoryView(farm, year, month, date) {
+async function inventoryHistoryView(farm, year, month, date, selectedFlowerDay = Number(date.slice(-2))) {
   const captures = await db.getInventoryCaptures(farm.id, farm.code, year, month, date);
   // Before entry captures existed, the application saved dated snapshots.
   // They are historical copies, and can include quantities from earlier days.
   if (!captures.length) {
     const legacy = await db.getInventorySnapshot(farm.id, year, month, date);
-    if (legacy.saved) return { ...legacy, hasEntries: false, legacySnapshot: true,
-      historicalTotalStems: legacy.totalStems, totalStems: 0 };
+    if (legacy.saved) {
+      const flowerDay = selectedFlowerDay;
+      const inventories = legacy.inventories.map((item) => {
+        const template = inventoryTemplate(item.key, farm.code);
+        const data = selectFlowerDay(item.data, flowerDay);
+        const summary = inventoryMonthSummary(template, data, year, month, { processedDay: flowerDay });
+        return { ...item, data, sections: summary.sections, stems: summary.stems };
+      });
+      const historicalTotalStems = inventories.reduce((sum, item) => sum + item.stems, 0);
+      return { ...legacy, inventories, hasEntries: false, legacySnapshot: true,
+        historicalTotalStems, totalStems: historicalTotalStems };
+    }
     if (farm.code === 'F1') {
       const processed = await db.getP1RamosHistory(date);
       if (processed !== null) {
@@ -198,9 +209,17 @@ async function inventoryHistoryView(farm, year, month, date) {
   if (!captures.length) {
     const monthly = (await db.getFarmInventories(farm.id, farm.code, year, month)).filter((entry) => entry.saved);
     if (monthly.length) {
+      const flowerDay = selectedFlowerDay;
+      const inventories = monthly.map((entry) => {
+        const template = inventoryTemplate(entry.key, farm.code);
+        const data = selectFlowerDay(entry.data, flowerDay);
+        const summary = inventoryMonthSummary(template, data, year, month, { processedDay: flowerDay });
+        return { key: entry.key, data, sections: summary.sections, stems: summary.stems };
+      });
       return { farmId: Number(farm.id), year, month, snapshotDate: date, recordedDate: date,
-        saved: true, hasEntries: false, monthlyFallback: true, totalStems: 0,
-        inventories: [], monthlyInventories: monthly.map(({ key, data }) => ({ key, data })) };
+        saved: true, hasEntries: false, monthlyFallback: true, flowerDay,
+        totalStems: inventories.reduce((sum, item) => sum + item.stems, 0),
+        inventories, monthlyInventories: monthly.map(({ key, data }) => ({ key, data })) };
     }
   }
   const entries = Object.entries(templates).filter(([, template]) => template.farmCode === farm.code)
@@ -233,7 +252,9 @@ app.get('/api/inventory/snapshot/:farmId/:year/:month/:date', auth.requireRole('
   const farm = await farmById(validateFarmId(req.params.farmId));
   const { year, month } = validateInventoryPeriod(req.params.year, req.params.month);
   const date = validateInventoryDate(req.params.date, year, month);
-  res.json(await inventoryHistoryView(farm, year, month, date));
+  const flowerDay = req.query?.flowerDay === undefined ? Number(date.slice(-2)) : Number(req.query.flowerDay);
+  if (!Number.isInteger(flowerDay) || flowerDay < 1 || flowerDay > 31) return res.status(400).json({ error: 'Día de flor inválido' });
+  res.json(await inventoryHistoryView(farm, year, month, date, flowerDay));
 }));
 
 app.post('/api/inventory/initialize/:farmId/:year/:month', auth.requireRole('postharvest'), asyncRoute(async (req, res) => {
@@ -260,7 +281,9 @@ app.put('/api/inventory/p1-ramos-daily', auth.requireRole('postharvest'), asyncR
   if (req.body.businessDate !== db.ramosBusinessDate()) {
     return res.status(409).json({ error: 'Cambió el día de captura de ramos. Recarga la planilla antes de continuar.' });
   }
-  res.json(await db.saveP1RamosDaily(req.body.processed));
+  const flowerDay = req.body.flowerDay ?? Number(db.inventoryEntryDate().slice(-2));
+  if (!Number.isInteger(flowerDay) || flowerDay < 1 || flowerDay > 31) return res.status(400).json({ error: 'Día de flor inválido' });
+  res.json(await db.saveP1RamosDaily(req.body.processed, new Date(), flowerDay));
 }));
 
 app.put('/api/inventory/:farmId/:templateKey/:year/:month', auth.requireRole('postharvest'), asyncRoute(async (req, res) => {
@@ -269,7 +292,14 @@ app.put('/api/inventory/:farmId/:templateKey/:year/:month', auth.requireRole('po
   const farm = (await db.getFarms()).find((item) => Number(item.id) === farmId);
   if (!farm) throw new Error('Finca inválida');
   const template = inventoryTemplate(req.params.templateKey, farm.code);
-  const result = await db.saveInventory(farmId, req.params.templateKey, template, year, month, req.body);
+  const flowerDay = req.query.flowerDay === undefined ? undefined : Number(req.query.flowerDay);
+  if (flowerDay !== undefined && (!Number.isInteger(flowerDay) || flowerDay < 1 || flowerDay > 31)) {
+    return res.status(400).json({ error: 'Día de flor inválido' });
+  }
+  const sections = req.query.sections ? String(req.query.sections).split(',')
+    .filter((section) => ['processed', 'bulk', 'guard'].includes(section)) : undefined;
+  const result = await db.saveInventory(farmId, req.params.templateKey, template, year, month, req.body,
+    new Date(), { flowerDay, sections });
   res.json(result);
 }));
 
@@ -322,7 +352,9 @@ app.get('/api/reports/inventory/:farmId/:templateKey/:year/:month.xlsx', auth.re
   const { year, month } = validateInventoryPeriod(req.params.year, req.params.month);
   const template = inventoryTemplate(req.params.templateKey, farm.code);
   const date = req.query.date === undefined ? null : validateInventoryDate(req.query.date, year, month);
-  const snapshot = date ? await inventoryHistoryView(farm, year, month, date) : null;
+  const flowerDay = req.query.flowerDay === undefined ? undefined : Number(req.query.flowerDay);
+  if (flowerDay !== undefined && (!Number.isInteger(flowerDay) || flowerDay < 1 || flowerDay > 31)) return res.status(400).json({ error: 'Día de flor inválido' });
+  const snapshot = date ? await inventoryHistoryView(farm, year, month, date, flowerDay) : null;
   if (date && !snapshot.saved) return res.status(404).json({ error: 'No hay inventario guardado para esa fecha' });
   const data = snapshot
     ? (snapshot.inventories.find((item) => item.key === req.params.templateKey) ||
@@ -331,7 +363,7 @@ app.get('/api/reports/inventory/:farmId/:templateKey/:year/:month.xlsx', auth.re
   if (!data) return res.status(404).json({ error: 'No hay inventario guardado para esa fecha' });
   const recordedDate = snapshot?.recordedDate || date || db.inventoryEntryDate();
   const buffer = await buildInventoryWorkbook({ farm, template, year, month, data,
-    processedDay: snapshot?.legacySnapshot ? Number(recordedDate.slice(-2)) :
+    processedDay: snapshot?.legacySnapshot ? flowerDay ?? Number(recordedDate.slice(-2)) :
       snapshot ? undefined : Number(recordedDate.slice(-2)) });
   sendWorkbook(res, buffer, `Inventario_${farm.code}_${req.params.templateKey}_${snapshot?.monthlyFallback || snapshot?.legacySnapshot ? 'historico_' : ''}${recordedDate}.xlsx`);
 }));
@@ -340,17 +372,19 @@ app.get('/api/reports/inventory-summary/:farmId/:year/:month.xlsx', auth.require
   const farm = await farmById(validateFarmId(req.params.farmId));
   const { year, month } = validateInventoryPeriod(req.params.year, req.params.month);
   const date = req.query.date === undefined ? null : validateInventoryDate(req.query.date, year, month);
-  const snapshot = date ? await inventoryHistoryView(farm, year, month, date) : null;
+  const flowerDay = req.query.flowerDay === undefined ? undefined : Number(req.query.flowerDay);
+  if (flowerDay !== undefined && (!Number.isInteger(flowerDay) || flowerDay < 1 || flowerDay > 31)) return res.status(400).json({ error: 'Día de flor inválido' });
+  const snapshot = date ? await inventoryHistoryView(farm, year, month, date, flowerDay) : null;
   if (date && !snapshot.saved) return res.status(404).json({ error: 'No hay inventario guardado para esa fecha' });
   const processedDay = snapshot ? undefined : Number(db.inventoryEntryDate().slice(-2));
   const result = snapshot ? {
-    inventories: (snapshot.monthlyInventories || snapshot.inventories).map((item) => {
+    inventories: snapshot.inventories.map((item) => {
       const template = inventoryTemplate(item.key, farm.code);
       return { key: item.key, label: template.label,
         summary: inventoryMonthSummary(template, item.data, year, month,
-          snapshot.monthlyFallback ? {} : { processedDay }) };
+          { processedDay: flowerDay ?? Number(date.slice(-2)) }) };
     }),
-    processedDay: snapshot.monthlyFallback ? undefined : processedDay,
+    processedDay: flowerDay ?? Number(date.slice(-2)),
   } : await farmInventorySummary(farm, year, month, processedDay);
   const buffer = await buildFarmInventoryWorkbook({ farm, year, month,
     summaries: result.inventories, processedDay: result.processedDay });
