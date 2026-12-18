@@ -103,7 +103,8 @@ test('estado diario conserva el total con que quedó el inventario de cada finca
   assert.equal((await db.getInventorySnapshot(1, 2045, 7, '2045-07-28')).totalStems, ownStems + transferStems);
   own.processed['29:0:B'] = 3;
   await db.saveInventory(1, 'p1', p1, 2045, 7, own, later);
-  assert.equal((await db.getInventorySnapshot(1, 2045, 7, '2045-07-29')).totalStems, ownStems + transferStems + 6);
+  assert.equal((await db.getInventorySnapshot(1, 2045, 7, '2045-07-29')).totalStems,
+    inventoryMonthSummary(p1, own, 2045, 7).stems + transferStems);
   assert.equal((await db.getInventorySnapshot(1, 2045, 7, '2045-07-28')).totalStems, ownStems + transferStems);
   assert.equal((await db.getInventorySnapshot(1, 2045, 7, '2045-07-28')).inventories.find((item) => item.key === 'p1').data.processed['28:0:B'], 2);
   assert.equal((await db.getInventorySnapshot(1, 2045, 7, '2045-07-29')).inventories.find((item) => item.key === 'p1').data.processed['29:0:B'], 3);

@@ -70,6 +70,14 @@ async function saveP1RamosDaily(input, instant = new Date(), flowerDay = Number(
     recordMemoryCapture(1, 'p1', year, month, entryDate,
       flowerDayCapture(data, ['processed'], flowerDay, previous));
     memory.dailyP1Ramos.set(date, data.processed);
+    const saved = new Map();
+    for (const [key, source] of Object.entries(templates)) {
+      if (source.farmCode !== 'F1') continue;
+      saved.set(key, (await getInventory(1, key, year, month)).data);
+    }
+    saved.set('p1', { ...saved.get('p1'), processed: data.processed });
+    memory.inventorySnapshots.set(`1:${year}:${month}:${entryDate}`,
+      inventorySnapshot(1, 'F1', year, month, saved, entryDate));
   } else {
     const client = await pool.connect();
     try {
@@ -82,6 +90,16 @@ async function saveP1RamosDaily(input, instant = new Date(), flowerDay = Number(
       await client.query(`INSERT INTO p1_ramos_daily (business_date, payload) VALUES ($1, $2::jsonb)
         ON CONFLICT (business_date) DO UPDATE SET payload = EXCLUDED.payload, updated_at = NOW()`,
       [date, JSON.stringify(data.processed)]);
+      const monthly = await client.query('SELECT template_key, payload FROM monthly_inventories WHERE farm_id = $1 AND inventory_year = $2 AND inventory_month = $3',
+        [farm.rows[0].id, year, month]);
+      const saved = new Map(monthly.rows.map((row) => [row.template_key, row.payload]));
+      saved.set('p1', { ...(saved.get('p1') || blankInventory()), processed: data.processed });
+      const snapshot = inventorySnapshot(farm.rows[0].id, 'F1', year, month, saved, entryDate);
+      await client.query(`INSERT INTO inventory_daily_snapshots (farm_id, inventory_year, inventory_month, snapshot_date, payload)
+        VALUES ($1, $2, $3, $4::date, $5::jsonb)
+        ON CONFLICT (farm_id, inventory_year, inventory_month, snapshot_date)
+        DO UPDATE SET payload = EXCLUDED.payload, updated_at = NOW()`,
+      [farm.rows[0].id, year, month, entryDate, JSON.stringify(snapshot)]);
       await client.query('COMMIT');
     } catch (error) { await client.query('ROLLBACK'); throw error; }
     finally { client.release(); }
@@ -382,6 +400,10 @@ async function completeInventorySnapshot(farmId, farmCode, year, month, saved, s
     if (source.farmCode !== farmCode || saved.has(key)) continue;
     saved.set(key, (await getInventory(farmId, key, year, month)).data);
   }
+  if (farmCode === 'F1') {
+    const daily = await getP1RamosHistory(ramosBusinessDate());
+    if (daily !== null) saved.set('p1', { ...(saved.get('p1') || blankInventory()), processed: daily });
+  }
   return inventorySnapshot(farmId, farmCode, year, month, saved, snapshotDate);
 }
 
@@ -391,8 +413,7 @@ function inventorySnapshot(farmId, farmCode, year, month, savedInventories, snap
     .map(([key]) => {
       const template = inventoryTemplate(key, farmCode);
       const data = savedInventories.get(key) || blankInventory();
-      const summary = inventoryMonthSummary(template, data, year, month,
-        { processedDay: Number(snapshotDate.slice(-2)) });
+      const summary = inventoryMonthSummary(template, data, year, month);
       return { key, stems: summary.stems, sections: summary.sections,
         data: JSON.parse(JSON.stringify(data)) };
     });
@@ -417,7 +438,7 @@ async function saveInventory(farmId, templateKey, template, year, month, input, 
       const value = memory.inventoryMonths.get(`${farmId}:${inventoryKey}:${year}:${month}`);
       if (value) saved.set(inventoryKey, value);
     }
-    memory.inventorySnapshots.set(`${farmId}:${year}:${month}:${snapshotDate}`,
+    if (capture) memory.inventorySnapshots.set(`${farmId}:${year}:${month}:${snapshotDate}`,
       await completeInventorySnapshot(farmId, farmCode, year, month, saved, snapshotDate));
   } else {
     const client = await pool.connect();
@@ -439,6 +460,7 @@ async function saveInventory(farmId, templateKey, template, year, month, input, 
         ON CONFLICT (farm_id, template_key, inventory_year, inventory_month)
         DO UPDATE SET payload = EXCLUDED.payload, updated_at = NOW()
       `, [farmId, templateKey, year, month, JSON.stringify(stored)]);
+      if (capture) {
       const all = await client.query(
         'SELECT template_key, payload FROM monthly_inventories WHERE farm_id = $1 AND inventory_year = $2 AND inventory_month = $3',
         [farmId, year, month],
@@ -451,6 +473,7 @@ async function saveInventory(farmId, templateKey, template, year, month, input, 
         ON CONFLICT (farm_id, inventory_year, inventory_month, snapshot_date)
         DO UPDATE SET payload = EXCLUDED.payload, updated_at = NOW()
       `, [farmId, year, month, snapshotDate, JSON.stringify(snapshot)]);
+      }
       await client.query('COMMIT');
     } catch (error) {
       await client.query('ROLLBACK');
@@ -481,8 +504,7 @@ async function getInventorySnapshot(farmId, year, month, snapshotDate) {
   const inventories = (snapshot?.inventories || []).map((item) => {
     const source = templates[item.key];
     if (!source || !item.data) return item;
-    const summary = inventoryMonthSummary(inventoryTemplate(item.key, source.farmCode), item.data,
-      year, month, { processedDay: Number(recordedDate.slice(-2)) });
+    const summary = inventoryMonthSummary(inventoryTemplate(item.key, source.farmCode), item.data, year, month);
     return { ...item, stems: summary.stems, sections: summary.sections };
   });
   return { farmId: Number(farmId), year, month, snapshotDate, saved: Boolean(snapshot),

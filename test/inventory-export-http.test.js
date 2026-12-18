@@ -57,9 +57,9 @@ test('consulta genera el Excel total finca de un cierre anterior', async () => {
   assert.equal(inventory.getWorksheet('Resumen').getCell('B8').value, 62);
 });
 
-test('la consulta recupera una copia fechada anterior a las capturas y deja en cero un día sin copia', async () => {
+test('la consulta recupera el inventario completo de una copia fechada', async () => {
   await db.saveInventory(2, 'p2', inventoryTemplate('p2', 'F2'), 2087, 11,
-    { bulk: { '0:11': 3 } }, new Date('2087-11-12T15:00:00Z'), { capture: false });
+    { bulk: { '0:11': 3 } }, new Date('2087-11-12T15:00:00Z'));
   const route = app._router.stack.find((layer) =>
     layer.route?.path === '/api/inventory/snapshot/:farmId/:year/:month/:date')
     .route.stack.at(-1).handle;
@@ -70,10 +70,11 @@ test('la consulta recupera una copia fechada anterior a las capturas y deja en c
     return res.value;
   }
   const previous = await query('2087-11-12');
-  assert.equal(previous.legacySnapshot, true);
+  assert.equal(previous.fullSnapshot, true);
   assert.equal(previous.totalStems, 3 * inventoryTemplate('p2', 'F2').bulk[0].stemsPerBunch);
-  assert.equal(previous.historicalTotalStems, 3 * inventoryTemplate('p2', 'F2').bulk[0].stemsPerBunch);
-  assert.equal((await query('2087-11-13')).totalStems, 0);
+  const later = await query('2087-11-13');
+  assert.equal(later.monthlyFallback, true);
+  assert.equal(later.totalStems, previous.totalStems);
 });
 
 test('la planilla antigua sigue visible sin atribuirla a un ingreso diario', async () => {
@@ -85,7 +86,21 @@ test('la planilla antigua sigue visible sin atribuirla a un ingreso diario', asy
   const res = { json(value) { this.value = value; } };
   await route({ params: { farmId: '2', year: '2086', month: '11', date: '2086-11-13' } },
     res, (error) => { throw error; });
-  assert.equal(res.value.totalStems, 0);
+  assert.equal(res.value.totalStems, 3 * inventoryTemplate('p2', 'F2').bulk[0].stemsPerBunch);
   assert.equal(res.value.monthlyFallback, true);
   assert.equal(res.value.monthlyInventories[0].data.bulk['0:28'], 3);
+});
+
+test('el total de la fecha roja incluye varios días de flor y conserva la copia anterior', async () => {
+  const template = inventoryTemplate('p2', 'F2');
+  await db.saveInventory(2, 'p2', template, 2085, 11,
+    { bulk: { '0:2': 2, '0:17': 3 }, guard: { '0:8': 1 } }, new Date('2085-11-18T15:00:00Z'));
+  await db.saveInventory(2, 'p2', template, 2085, 11,
+    { bulk: { '0:2': 4, '0:17': 3 }, guard: { '0:8': 1 } }, new Date('2085-11-19T15:00:00Z'));
+  const { inventoryMonthSummary } = require('../src/inventory');
+  const first = await db.getInventorySnapshot(2, 2085, 11, '2085-11-18');
+  const second = await db.getInventorySnapshot(2, 2085, 11, '2085-11-19');
+  assert.equal(first.totalStems, inventoryMonthSummary(template,
+    { processed: {}, bulk: { '0:2': 2, '0:17': 3 }, guard: { '0:8': 1 } }, 2085, 11).stems);
+  assert.ok(second.totalStems > first.totalStems);
 });

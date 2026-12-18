@@ -174,6 +174,22 @@ app.get('/api/inventory/summary/:farmId/:year/:month', auth.requireRole('posthar
 }));
 
 async function inventoryHistoryView(farm, year, month, date, selectedFlowerDay = Number(date.slice(-2))) {
+  const dated = await db.getInventorySnapshot(farm.id, year, month, date);
+  if (dated.saved) return { ...dated, hasEntries: true, fullSnapshot: true };
+  if (date === db.inventoryEntryDate()) {
+    const entries = await db.getFarmInventories(farm.id, farm.code, year, month);
+    const inventories = [];
+    for (const entry of entries) {
+      const template = inventoryTemplate(entry.key, farm.code);
+      const data = { ...entry.data };
+      if (entry.key === 'p1' && farm.code === 'F1') data.processed = await db.getP1RamosDaily();
+      const summary = inventoryMonthSummary(template, data, year, month);
+      inventories.push({ key: entry.key, data, sections: summary.sections, stems: summary.stems });
+    }
+    return { farmId: Number(farm.id), year, month, snapshotDate: date, recordedDate: date,
+      saved: true, hasEntries: true, fullSnapshot: true, inventories,
+      totalStems: inventories.reduce((sum, item) => sum + item.stems, 0) };
+  }
   const captures = await db.getInventoryCaptures(farm.id, farm.code, year, month, date);
   // Before entry captures existed, the application saved dated snapshots.
   // They are historical copies, and can include quantities from earlier days.
@@ -212,8 +228,8 @@ async function inventoryHistoryView(farm, year, month, date, selectedFlowerDay =
       const flowerDay = selectedFlowerDay;
       const inventories = monthly.map((entry) => {
         const template = inventoryTemplate(entry.key, farm.code);
-        const data = selectFlowerDay(entry.data, flowerDay);
-        const summary = inventoryMonthSummary(template, data, year, month, { processedDay: flowerDay });
+        const data = entry.data;
+        const summary = inventoryMonthSummary(template, data, year, month);
         return { key: entry.key, data, sections: summary.sections, stems: summary.stems };
       });
       return { farmId: Number(farm.id), year, month, snapshotDate: date, recordedDate: date,
@@ -362,9 +378,7 @@ app.get('/api/reports/inventory/:farmId/:templateKey/:year/:month.xlsx', auth.re
     : (await db.getInventory(farm.id, req.params.templateKey, year, month)).data;
   if (!data) return res.status(404).json({ error: 'No hay inventario guardado para esa fecha' });
   const recordedDate = snapshot?.recordedDate || date || db.inventoryEntryDate();
-  const buffer = await buildInventoryWorkbook({ farm, template, year, month, data,
-    processedDay: snapshot?.legacySnapshot ? flowerDay ?? Number(recordedDate.slice(-2)) :
-      snapshot ? undefined : Number(recordedDate.slice(-2)) });
+  const buffer = await buildInventoryWorkbook({ farm, template, year, month, data });
   sendWorkbook(res, buffer, `Inventario_${farm.code}_${req.params.templateKey}_${snapshot?.monthlyFallback || snapshot?.legacySnapshot ? 'historico_' : ''}${recordedDate}.xlsx`);
 }));
 
@@ -376,16 +390,13 @@ app.get('/api/reports/inventory-summary/:farmId/:year/:month.xlsx', auth.require
   if (flowerDay !== undefined && (!Number.isInteger(flowerDay) || flowerDay < 1 || flowerDay > 31)) return res.status(400).json({ error: 'Día de flor inválido' });
   const snapshot = date ? await inventoryHistoryView(farm, year, month, date, flowerDay) : null;
   if (date && !snapshot.saved) return res.status(404).json({ error: 'No hay inventario guardado para esa fecha' });
-  const processedDay = snapshot ? undefined : Number(db.inventoryEntryDate().slice(-2));
   const result = snapshot ? {
     inventories: snapshot.inventories.map((item) => {
       const template = inventoryTemplate(item.key, farm.code);
       return { key: item.key, label: template.label,
-        summary: inventoryMonthSummary(template, item.data, year, month,
-          { processedDay: flowerDay ?? Number(date.slice(-2)) }) };
+        summary: inventoryMonthSummary(template, item.data, year, month) };
     }),
-    processedDay: flowerDay ?? Number(date.slice(-2)),
-  } : await farmInventorySummary(farm, year, month, processedDay);
+  } : await farmInventorySummary(farm, year, month, undefined);
   const buffer = await buildFarmInventoryWorkbook({ farm, year, month,
     summaries: result.inventories, processedDay: result.processedDay });
   sendWorkbook(res, buffer, `Total_inventarios_${farm.code}_${snapshot?.monthlyFallback || snapshot?.legacySnapshot ? 'historico_' : ''}${snapshot?.recordedDate || date || `${year}-${String(month).padStart(2, '0')}`}.xlsx`);

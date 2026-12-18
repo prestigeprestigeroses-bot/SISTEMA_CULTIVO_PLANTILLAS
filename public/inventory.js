@@ -115,11 +115,14 @@
       const result = await api(`/api/inventory/snapshot/${farmId}/${year}/${month}/${selectedDate}?flowerDay=${selectedDay}`, { cache: 'no-store' });
       if (farmId !== model.farmId || selectedDate !== model.date || selectedDay !== period().day) return;
       ui.farmTotal.textContent = format(result.totalStems);
-      if (result.legacySnapshot) ui.farmTotal.textContent = format(result.historicalTotalStems);
-      ui.farmBreakdown.textContent = result.legacySnapshot
+      ui.farmBreakdown.textContent = result.fullSnapshot
+        ? `Planilla completa guardada el ${selectedDate}.\n${sectionBreakdown(result.inventories.map((item) => ({
+          ...item, label: model.templates.find((template) => template.key === item.key)?.label || item.key
+        })), null)}`
+        : result.legacySnapshot
         ? 'Total de la copia histórica guardada para esta fecha.'
         : result.monthlyFallback
-        ? `Total de la columna de flor día ${result.flowerDay} en la planilla mensual histórica.`
+        ? 'Total de la planilla mensual disponible. No hay copia fechada para confirmar el estado de ese día.'
         : result.hasEntries
         ? `${result.legacySnapshot ? 'Copia histórica de esa fecha. Puede incluir datos anteriores.' : `Ingresado el ${selectedDate}.`}\n${sectionBreakdown(result.inventories.map((item) => ({
           ...item, label: model.templates.find((template) => template.key === item.key)?.label || item.key
