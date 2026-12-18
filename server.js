@@ -177,19 +177,6 @@ app.get('/api/inventory/snapshot/:farmId/:year/:month/:date', auth.requireRole('
   const { year, month } = validateInventoryPeriod(req.params.year, req.params.month);
   const date = validateInventoryDate(req.params.date, year, month);
   const snapshot = await db.getInventorySnapshot(farm.id, year, month, date);
-  if (!snapshot.saved) {
-    const monthly = await db.getFarmInventories(farm.id, farm.code, year, month);
-    if (monthly.some((entry) => entry.saved)) {
-      snapshot.inventories = monthly.map((entry) => {
-        const summary = inventoryMonthSummary(inventoryTemplate(entry.key, farm.code), entry.data, year, month,
-          { processedDay: Number(date.slice(-2)) });
-        return { ...entry, stems: summary.stems, sections: summary.sections };
-      });
-      snapshot.saved = true;
-      snapshot.monthlyFallback = true;
-      snapshot.totalStems = snapshot.inventories.reduce((sum, entry) => sum + entry.stems, 0);
-    }
-  }
   if (farm.code === 'F1') {
     const processed = await db.getP1RamosHistory(date);
     if (processed !== null && !snapshot.saved) {
