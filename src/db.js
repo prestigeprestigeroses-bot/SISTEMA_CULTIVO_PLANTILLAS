@@ -406,13 +406,13 @@ async function getInventorySnapshot(farmId, year, month, snapshotDate) {
   if (!pool) {
     const prefix = `${farmId}:${year}:${month}:`;
     const dates = [...memory.inventorySnapshots.keys()]
-      .filter((key) => key.startsWith(prefix) && key.slice(prefix.length) <= snapshotDate).sort();
+      .filter((key) => key === `${prefix}${snapshotDate}`).sort();
     recordedDate = dates.length ? dates.at(-1).slice(prefix.length) : null;
     snapshot = recordedDate ? memory.inventorySnapshots.get(`${prefix}${recordedDate}`) : null;
   } else {
     const { rows } = await pool.query(`
       SELECT payload, snapshot_date::text AS recorded_date FROM inventory_daily_snapshots
-      WHERE farm_id = $1 AND inventory_year = $2 AND inventory_month = $3 AND snapshot_date <= $4::date
+      WHERE farm_id = $1 AND inventory_year = $2 AND inventory_month = $3 AND snapshot_date = $4::date
       ORDER BY snapshot_date DESC LIMIT 1
     `, [farmId, year, month, snapshotDate]);
     snapshot = rows[0]?.payload || null;

@@ -182,9 +182,11 @@ app.get('/api/inventory/snapshot/:farmId/:year/:month/:date', auth.requireRole('
     if (processed !== null && !snapshot.saved) {
       const inventories = await db.getFarmInventories(farm.id, farm.code, year, month);
       snapshot.inventories = inventories.map((entry) => {
-        const summary = inventoryMonthSummary(inventoryTemplate(entry.key, farm.code), entry.data, year, month,
+        const data = entry.key === 'p1' ? { ...entry.data, processed } :
+          { processed: {}, bulk: {}, guard: {} };
+        const summary = inventoryMonthSummary(inventoryTemplate(entry.key, farm.code), data, year, month,
           { processedDay: Number(date.slice(-2)) });
-        return { ...entry, stems: summary.stems, sections: summary.sections };
+        return { ...entry, data, stems: summary.stems, sections: summary.sections };
       });
       snapshot.saved = true;
       snapshot.recordedDate = date;
