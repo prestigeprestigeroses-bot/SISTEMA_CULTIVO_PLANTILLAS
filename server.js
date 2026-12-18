@@ -196,8 +196,24 @@ async function inventoryHistoryView(farm, year, month, date) {
   const dated = await db.getInventorySnapshot(farm.id, year, month, date);
   if (dated.saved) return { ...dated, hasEntries: true, fullSnapshot: true };
 
-  // A monthly sheet or a set of edits cannot establish a past full inventory.
-  // Return an explicit unavailable state when no dated copy exists.
+  // Older installations may have a dated Ramos record without a full snapshot.
+  // Keep available monthly sheets accessible, with their provenance identified.
+  const monthly = (await db.getFarmInventories(farm.id, farm.code, year, month)).filter((entry) => entry.saved);
+  const ramos = farm.code === 'F1' ? await db.getP1RamosHistory(date) : null;
+  if (monthly.length || ramos !== null) {
+    const keys = new Set(monthly.map((entry) => entry.key));
+    if (ramos !== null) keys.add('p1');
+    const inventories = [...keys].map((key) => {
+      const data = { ...(monthly.find((entry) => entry.key === key)?.data || { bulk: {}, guard: {} }) };
+      if (key === 'p1' && ramos !== null) data.processed = ramos;
+      const summary = inventoryMonthSummary(inventoryTemplate(key, farm.code), data, year, month,
+        { currentRamos: key === 'p1', processedDay: key === 'p1' && ramos === null ? Number(date.slice(-2)) : undefined });
+      return { key, data, sections: summary.sections, stems: summary.stems };
+    });
+    return { farmId: Number(farm.id), year, month, snapshotDate: date, recordedDate: null,
+      saved: true, hasEntries: ramos !== null, fullSnapshot: false, monthlyFallback: true,
+      inventories, totalStems: inventories.reduce((sum, item) => sum + item.stems, 0) };
+  }
   return { farmId: Number(farm.id), year, month, snapshotDate: date, recordedDate: null,
     saved: false, hasEntries: false, fullSnapshot: false, inventories: [], totalStems: null };
 }

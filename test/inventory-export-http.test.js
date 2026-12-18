@@ -73,11 +73,11 @@ test('la consulta recupera el inventario completo de una copia fechada', async (
   assert.equal(previous.fullSnapshot, true);
   assert.equal(previous.totalStems, 3 * inventoryTemplate('p2', 'F2').bulk[0].stemsPerBunch);
   const later = await query('2087-11-13');
-  assert.equal(later.saved, false);
-  assert.equal(later.totalStems, null);
+  assert.equal(later.monthlyFallback, true);
+  assert.equal(later.fullSnapshot, false);
 });
 
-test('una planilla sin copia fechada no se atribuye a una fecha anterior', async () => {
+test('una planilla sin copia fechada se muestra como referencia mensual', async () => {
   await db.saveInventory(2, 'p2', inventoryTemplate('p2', 'F2'), 2086, 11,
     { bulk: { '0:28': 3 } }, new Date('2086-12-01T15:00:00Z'), { capture: false });
   const route = app._router.stack.find((layer) =>
@@ -86,8 +86,9 @@ test('una planilla sin copia fechada no se atribuye a una fecha anterior', async
   const res = { json(value) { this.value = value; } };
   await route({ params: { farmId: '2', year: '2086', month: '11', date: '2086-11-13' } },
     res, (error) => { throw error; });
-  assert.equal(res.value.totalStems, null);
-  assert.equal(res.value.saved, false);
+  assert.equal(res.value.totalStems, 3 * inventoryTemplate('p2', 'F2').bulk[0].stemsPerBunch);
+  assert.equal(res.value.monthlyFallback, true);
+  assert.equal(res.value.fullSnapshot, false);
 });
 
 test('el total de la fecha roja incluye varios días de flor y conserva la copia anterior', async () => {
