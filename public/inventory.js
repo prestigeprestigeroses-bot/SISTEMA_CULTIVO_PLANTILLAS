@@ -117,7 +117,7 @@
       if (farmId !== model.farmId || selectedDate !== model.date || selectedDay !== period().day) return;
       ui.farmTotal.textContent = format(result.totalStems);
       ui.farmBreakdown.textContent = result.hasEntries
-        ? `Ingresado el ${selectedDate}.\n${sectionBreakdown(result.inventories.map((item) => ({
+        ? `${result.legacySnapshot ? 'Copia histórica de esa fecha. Puede incluir datos anteriores.' : `Ingresado el ${selectedDate}.`}\n${sectionBreakdown(result.inventories.map((item) => ({
           ...item, label: model.templates.find((template) => template.key === item.key)?.label || item.key
         })), null)}`
         : 'Sin ingresos registrados para esta fecha de inventario.';
@@ -257,7 +257,9 @@
       return;
     }
     const result = summary();
-    const historyNote = model.historical ? `<p class="inventory-history-note">Ingresos registrados el ${escapeHtml(model.date)} · Solo lectura.</p>` : '';
+    const historyNote = model.historical ? `<p class="inventory-history-note">${model.snapshot?.legacySnapshot
+      ? 'Copia histórica guardada en esa fecha; puede incluir registros anteriores.'
+      : `Ingresos registrados el ${escapeHtml(model.date)}.`} Solo lectura.</p>` : '';
     const captureMonth = new Intl.DateTimeFormat('es-CO', { month: 'long', year: 'numeric' }).format(new Date(period().year, period().month - 1, 1));
     ui.editor.innerHTML = `${historyNote}<section class="inventory-card inventory-template-${model.key}"><h2>${sectionNames[model.section]} · ${escapeHtml(model.template.label)}</h2><div class="inventory-selected-date">Flor: día ${period().day} · Planilla: ${captureMonth}</div>${model.section === 'processed' ? processedEditor(result) : gridEditor(result)}${model.monthView ? mobileMonthEditor() : ''}</section>`;
     ui.view.classList.toggle('inventory-month-mode', model.monthView);
@@ -300,8 +302,14 @@
       model.dirtySections.clear();
       model.variety = 0;
       model.process = null;
-      model.gridDay = model.historical ? period().calendarDay :
-        model.businessDate ? Number(model.businessDate.slice(-2)) : period().calendarDay;
+      if (model.historical) {
+        const flowerDays = [...new Set(Object.keys(model.data?.processed || {})
+          .map((key) => Number(key.split(':')[0])).filter((day) => day >= 1 && day <= 31))].sort((a, b) => a - b);
+        model.gridDay = flowerDays.includes(period().calendarDay) || !flowerDays.length
+          ? period().calendarDay : flowerDays.at(-1);
+      } else {
+        model.gridDay = model.businessDate ? Number(model.businessDate.slice(-2)) : period().calendarDay;
+      }
       renderTabs();
       renderEditor();
       ui.save.disabled = model.historical;

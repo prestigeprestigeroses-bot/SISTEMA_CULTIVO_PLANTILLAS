@@ -174,6 +174,24 @@ app.get('/api/inventory/summary/:farmId/:year/:month', auth.requireRole('posthar
 
 async function inventoryHistoryView(farm, year, month, date) {
   const captures = await db.getInventoryCaptures(farm.id, farm.code, year, month, date);
+  // Before entry captures existed, the application saved dated snapshots.
+  // They are historical copies, and can include quantities from earlier days.
+  if (!captures.length) {
+    const legacy = await db.getInventorySnapshot(farm.id, year, month, date);
+    if (legacy.saved) return { ...legacy, hasEntries: true, legacySnapshot: true };
+    if (farm.code === 'F1') {
+      const processed = await db.getP1RamosHistory(date);
+      if (processed !== null) {
+        const template = inventoryTemplate('p1', 'F1');
+        const data = { processed, bulk: {}, guard: {} };
+        const summary = inventoryMonthSummary(template, data, year, month, { processedDay: Number(date.slice(-2)) });
+        return { farmId: Number(farm.id), year, month, snapshotDate: date, recordedDate: date,
+          saved: true, hasEntries: true, legacySnapshot: true,
+          inventories: [{ key: 'p1', data, sections: summary.sections, stems: summary.stems }],
+          totalStems: summary.stems };
+      }
+    }
+  }
   const entries = Object.entries(templates).filter(([, template]) => template.farmCode === farm.code)
     .map(([key]) => captures.find((entry) => entry.key === key) ||
       { key, data: { processed: {}, bulk: {}, guard: {} } });
