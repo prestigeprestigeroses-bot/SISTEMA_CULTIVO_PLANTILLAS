@@ -36,6 +36,9 @@ test('P1 y P2 consultan public.registros por separado y suman solo filas no repe
       if (sql.includes('GROUP BY etapa')) return { rows: [{ stage: 'corte', records: 1, stems: '25' }] };
       if (sql.includes('COUNT(*)::int AS records FROM public.registros')) return { rows: [{ form: 'Fin de corte', records: 1 }, { form: 'Nacional', records: 1 }] };
       if (sql.includes('SELECT DISTINCT UPPER(TRIM(variedad))')) return { rows: [{ variety: 'FREEDOM' }, { variety: 'VENDELA' }] };
+      if (sql.includes('COUNT(DISTINCT NULLIF(TRIM(barcode)')) return { rows: [
+        { variety: 'FREEDOM', block: '3', size: '60', bunches: '2', stems: '25' },
+      ] };
       if (sql.includes('GROUP BY 1, 2, 3')) return { rows: [{ month: '2026-12', variety: 'FREEDOM', block: '3', stems: '25' }] };
       if (sql.includes('ORDER BY created_at')) return { rows: [{ barcode: 'abc', tallos: 25 }] };
       return { rows: [{ records: 1, stems: '25' }] };
@@ -45,7 +48,8 @@ test('P1 y P2 consultan public.registros por separado y suman solo filas no repe
   const report = await source.report(validateExternalFilters({ from: '2026-12-01', to: '2026-12-12' }));
   assert.equal(report.totals.stems, 50);
   assert.deepEqual(report.results.map((item) => item.farmCode), ['F1', 'F2']);
-  assert.equal(calls.length, 12);
+  assert.equal(calls.length, 14);
+  assert.deepEqual(report.results[0].bunches, [{ variety: 'FREEDOM', block: '3', size: '60', bunches: 2, stems: 25 }]);
   assert.deepEqual(report.results[0].monthly, [{ month: '2026-12', variety: 'FREEDOM', block: '3', stems: 25 }]);
   assert.deepEqual(report.results[0].forms.map((item) => item.form), ['Fin de corte', 'Nacional']);
   assert.deepEqual(report.results[0].varieties, ['FREEDOM', 'VENDELA']);

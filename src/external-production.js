@@ -98,15 +98,21 @@ function createExternalProduction({ urls = {}, timeZone = 'America/Bogota', Pool
       COALESCE(SUM(COALESCE(tallos, 0)), 0)::bigint AS stems
       FROM public.registros WHERE ${where}
       GROUP BY 1, 2, 3 ORDER BY variety, block, month`;
+    const bunchesSql = `SELECT COALESCE(NULLIF(UPPER(TRIM(variedad)), ''), 'SIN VARIEDAD') AS variety,
+      COALESCE(bloque::text, 'SIN BLOQUE') AS block,
+      COALESCE(NULLIF(UPPER(TRIM(tamano)), ''), 'SIN TAMAÑO') AS size,
+      COUNT(DISTINCT NULLIF(TRIM(barcode), ''))::bigint AS bunches,
+      COALESCE(SUM(COALESCE(tallos, 0)), 0)::bigint AS stems
+      FROM public.registros WHERE ${where} GROUP BY 1, 2, 3 ORDER BY 1, 2, 3`;
     const pageValues = [...values, PAGE_SIZE, (filters.page - 1) * PAGE_SIZE];
     const rowsSql = `SELECT barcode, tipo, serial, variedad, bloque::text AS bloque, tamano, tallos,
       created_at, etapa, form_id, form, barcode_origen, es_reregistro, viaje${farmCode === 'F1' ? ', solicitud_escaneo' : ''}
       FROM public.registros WHERE ${where} ORDER BY created_at DESC, barcode DESC
       LIMIT $${values.length + 1} OFFSET $${values.length + 2}`;
-    const [totalsResult, stagesResult, formsResult, varietiesResult, monthlyResult, rowsResult] = await Promise.all([
+    const [totalsResult, stagesResult, formsResult, varietiesResult, monthlyResult, rowsResult, bunchesResult] = await Promise.all([
       pool.query(totalsSql, values), pool.query(stageSql, values),
       pool.query(formsSql, formOptions.values), pool.query(varietiesSql, varietyOptions.values),
-      pool.query(monthlySql, values), pool.query(rowsSql, pageValues),
+      pool.query(monthlySql, values), pool.query(rowsSql, pageValues), pool.query(bunchesSql, values),
     ]);
     const records = Number(totalsResult.rows[0].records);
     return { farmCode, configured: true, records, stems: Number(totalsResult.rows[0].stems),
@@ -115,6 +121,8 @@ function createExternalProduction({ urls = {}, timeZone = 'America/Bogota', Pool
       varieties: varietiesResult.rows.map((row) => row.variety),
       monthly: monthlyResult.rows.map((row) => ({ month: row.month, variety: row.variety,
         block: row.block, stems: Number(row.stems) })),
+      bunches: bunchesResult.rows.map((row) => ({ variety: row.variety, block: row.block,
+        size: row.size, bunches: Number(row.bunches), stems: Number(row.stems) })),
       rows: rowsResult.rows, pages: Math.max(1, Math.ceil(records / PAGE_SIZE)) };
   }
 

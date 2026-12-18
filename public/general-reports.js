@@ -239,6 +239,15 @@
       </div>`;
   }
 
+  function renderBunches(item) {
+    const rows = item.bunches || [];
+    const total = rows.reduce((sum, row) => sum + row.bunches, 0);
+    return `<details class="reports-individual"><summary>Ver total de tabacos por variedad, bloque y largo · ${format(total)}</summary>
+      <p>Agrupado por variedad, bloque y tamaño registrado. Se cuenta un tabaco por código de barras distinto.</p>
+      <div class="reports-table-wrap"><table class="reports-table"><thead><tr><th>Variedad</th><th>Bloque</th><th>Largo / tamaño</th><th>Tabacos</th><th>Tallos</th></tr></thead>
+      <tbody>${rows.map((row) => `<tr><td>${escape(row.variety)}</td><td>${escape(row.block)}</td><td>${escape(row.size)}</td><td>${format(row.bunches)}</td><td>${format(row.stems)}</td></tr>`).join('') || '<tr><td colspan="5">Sin datos.</td></tr>'}</tbody></table></div></details>`;
+  }
+
   function renderFarm(item, months) {
     const title = item.farmCode === 'F1' ? 'P1' : 'P2';
     if (!item.configured) return `<article class="external-farm"><h3>${title}</h3><p>Falta EXTERNAL_${title}_DATABASE_URL en el servicio web de Railway.</p></article>`;
@@ -252,6 +261,7 @@
     return `<article class="external-farm farm-${item.farmCode.toLowerCase()}"><h3>${title} · ${format(item.stems)} tallos · ${format(item.records)} registros</h3>
       <div class="external-stages">${stages}</div>
       ${renderPivot(item, months)}
+      ${renderBunches(item)}
       <details class="reports-individual" data-farm="${item.farmCode}" ${individualOpen.has(item.farmCode) ? 'open' : ''}>
         <summary>Ver registros individuales (${format(item.records)})</summary>
         <div class="reports-table-wrap"><table class="reports-table"><thead><tr>${farmColumns.map(([, label]) =>
