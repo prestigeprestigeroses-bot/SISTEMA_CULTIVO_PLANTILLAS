@@ -4,6 +4,7 @@ const { blankFieldData, normalizeFieldData } = require('./field-data');
 const { isoWeekStart } = require('./week');
 const { templates, inventoryTemplate, inventoryCarriesOver, carryInventoryToNewMonth, blankInventory, normalizeInventory, inventoryMonthSummary } = require('./inventory');
 const { P1_CAPACITY, capacityKey, validateCapacityInput } = require('./report-capacity');
+const { inventoryChanges, captureInventory } = require('./inventory-capture');
 
 const connectionString = process.env.DATABASE_URL;
 const pool = connectionString
@@ -23,6 +24,7 @@ const memory = {
   inventoryMonths: new Map(),
   inventorySnapshots: new Map(),
   dailyP1Ramos: new Map(),
+  inventoryCaptures: new Map(),
   reportCapacity: new Map(P1_CAPACITY.map(([variety, block, plants, beds]) => [
     capacityKey('F1', variety, block), { farmCode: 'F1', variety, block, plants, beds },
   ])),
@@ -62,11 +64,54 @@ async function saveP1RamosDaily(input, instant = new Date()) {
   const date = ramosBusinessDate(instant);
   const [year, month] = date.split('-').map(Number);
   const data = normalizeInventory(inventoryTemplate('p1', 'F1'), year, month, { processed: input });
-  if (!pool) memory.dailyP1Ramos.set(date, data.processed);
-  else await pool.query(`INSERT INTO p1_ramos_daily (business_date, payload) VALUES ($1, $2::jsonb)
-    ON CONFLICT (business_date) DO UPDATE SET payload = EXCLUDED.payload, updated_at = NOW()`,
-  [date, JSON.stringify(data.processed)]);
+  const entryDate = inventoryEntryDate(instant);
+  if (!pool) {
+    const previous = { processed: memory.dailyP1Ramos.get(date) || {} };
+    recordMemoryCapture(1, 'p1', year, month, entryDate, inventoryChanges(previous, data, ['processed']));
+    memory.dailyP1Ramos.set(date, data.processed);
+  } else {
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      await client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`p1-ramos:${date}`]);
+      const previous = await client.query('SELECT payload FROM p1_ramos_daily WHERE business_date = $1', [date]);
+      const farm = await client.query("SELECT id FROM farms WHERE code = 'F1'");
+      await recordCapture(client, farm.rows[0].id, 'p1', year, month, entryDate,
+        inventoryChanges({ processed: previous.rows[0]?.payload || {} }, data, ['processed']));
+      await client.query(`INSERT INTO p1_ramos_daily (business_date, payload) VALUES ($1, $2::jsonb)
+        ON CONFLICT (business_date) DO UPDATE SET payload = EXCLUDED.payload, updated_at = NOW()`,
+      [date, JSON.stringify(data.processed)]);
+      await client.query('COMMIT');
+    } catch (error) { await client.query('ROLLBACK'); throw error; }
+    finally { client.release(); }
+  }
   return { date, processed: data.processed };
+}
+
+function recordMemoryCapture(farmId, key, year, month, date, changes) {
+  const id = `${farmId}:${key}:${year}:${month}:${date}`;
+  memory.inventoryCaptures.set(id, { ...(memory.inventoryCaptures.get(id) || {}), ...changes });
+}
+
+async function recordCapture(client, farmId, key, year, month, date, changes) {
+  if (!Object.keys(changes).length) return;
+  await client.query(`INSERT INTO inventory_entry_captures (farm_id, template_key, inventory_year, inventory_month, entry_date, payload)
+    VALUES ($1, $2, $3, $4, $5::date, $6::jsonb)
+    ON CONFLICT (farm_id, template_key, inventory_year, inventory_month, entry_date)
+    DO UPDATE SET payload = inventory_entry_captures.payload || EXCLUDED.payload`,
+  [farmId, key, year, month, date, JSON.stringify(changes)]);
+}
+
+async function getInventoryCaptures(farmId, farmCode, year, month, date) {
+  let rows;
+  if (!pool) {
+    rows = Object.keys(templates).filter((key) => memory.inventoryCaptures.has(`${farmId}:${key}:${year}:${month}:${date}`))
+      .map((key) => ({ template_key: key, payload: memory.inventoryCaptures.get(`${farmId}:${key}:${year}:${month}:${date}`) }));
+  } else {
+    rows = (await pool.query('SELECT template_key, payload FROM inventory_entry_captures WHERE farm_id = $1 AND entry_date = $2::date AND inventory_year = $3 AND inventory_month = $4', [farmId, date, year, month])).rows;
+  }
+  return rows.filter((row) => templates[row.template_key]?.farmCode === farmCode)
+    .map((row) => ({ key: row.template_key, data: captureInventory(row.payload) }));
 }
 
 function memoryKey(farmId, year, week) {
@@ -147,6 +192,15 @@ async function migrate() {
       payload JSONB NOT NULL,
       updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
       PRIMARY KEY (farm_id, inventory_year, inventory_month, snapshot_date)
+    );
+    CREATE TABLE IF NOT EXISTS inventory_entry_captures (
+      farm_id INTEGER NOT NULL REFERENCES farms(id) ON DELETE CASCADE,
+      template_key VARCHAR(30) NOT NULL,
+      inventory_year INTEGER NOT NULL,
+      inventory_month SMALLINT NOT NULL,
+      entry_date DATE NOT NULL,
+      payload JSONB NOT NULL DEFAULT '{}'::jsonb,
+      PRIMARY KEY (farm_id, template_key, inventory_year, inventory_month, entry_date)
     );
 
     CREATE TABLE IF NOT EXISTS report_capacity (
@@ -345,7 +399,7 @@ function inventorySnapshot(farmId, farmCode, year, month, savedInventories, snap
     totalStems: inventories.reduce((sum, item) => sum + item.stems, 0) };
 }
 
-async function saveInventory(farmId, templateKey, template, year, month, input, recordedAt = new Date()) {
+async function saveInventory(farmId, templateKey, template, year, month, input, recordedAt = new Date(), { capture = true } = {}) {
   const data = normalizeInventory(template, year, month, input);
   const key = `${farmId}:${templateKey}:${year}:${month}`;
   const snapshotDate = inventoryEntryDate(recordedAt);
@@ -353,7 +407,9 @@ async function saveInventory(farmId, templateKey, template, year, month, input, 
   if (!pool) {
     const existing = memory.inventoryMonths.get(key) || blankInventory();
     const changed = Object.fromEntries(Object.entries(data).filter(([section]) => Object.hasOwn(input, section)));
-    memory.inventoryMonths.set(key, JSON.parse(JSON.stringify({ ...existing, ...changed })));
+    const stored = { ...existing, ...changed };
+    if (capture) recordMemoryCapture(farmId, templateKey, year, month, snapshotDate, inventoryChanges(existing, stored));
+    memory.inventoryMonths.set(key, JSON.parse(JSON.stringify(stored)));
     const saved = new Map();
     for (const [inventoryKey] of Object.entries(templates)) {
       const value = memory.inventoryMonths.get(`${farmId}:${inventoryKey}:${year}:${month}`);
@@ -373,6 +429,7 @@ async function saveInventory(farmId, templateKey, template, year, month, input, 
       const existing = rows[0]?.payload || blankInventory();
       const stored = template.sections ? { ...existing, ...data } :
         { ...existing, ...Object.fromEntries(Object.entries(data).filter(([section]) => Object.hasOwn(input, section))) };
+      if (capture) await recordCapture(client, farmId, templateKey, year, month, snapshotDate, inventoryChanges(existing, stored));
       await client.query(`
         INSERT INTO monthly_inventories (farm_id, template_key, inventory_year, inventory_month, payload)
         VALUES ($1, $2, $3, $4, $5::jsonb)
@@ -435,7 +492,7 @@ async function initializeInventoryMonth(farmId, farmCode, year, month) {
     if (source.farmCode !== farmCode) continue;
     const previous = await getInventory(farmId, key, year, month);
     if (!previous.carriedFrom) continue;
-    await saveInventory(farmId, key, inventoryTemplate(key, farmCode), year, month, previous.data);
+    await saveInventory(farmId, key, inventoryTemplate(key, farmCode), year, month, previous.data, new Date(), { capture: false });
     copied.push({ key, from: previous.carriedFrom });
   }
   return copied;
@@ -652,4 +709,4 @@ async function health() {
   return { database: 'postgresql', persistent: true };
 }
 
-module.exports = { migrate, getFarms, getReportCapacity, saveReportCapacity, getWeek, getWeekWithDefaults, getProductionRows, replaceWeek, getHistory, getFieldData, saveFieldData, getInventory, getFarmInventories, saveInventory, initializeInventoryMonth, getInventorySnapshot, inventoryEntryDate, ramosBusinessDate, getP1RamosDaily, getP1RamosHistory, saveP1RamosDaily, health };
+module.exports = { migrate, getFarms, getReportCapacity, saveReportCapacity, getWeek, getWeekWithDefaults, getProductionRows, replaceWeek, getHistory, getFieldData, saveFieldData, getInventory, getFarmInventories, saveInventory, initializeInventoryMonth, getInventorySnapshot, getInventoryCaptures, inventoryEntryDate, ramosBusinessDate, getP1RamosDaily, getP1RamosHistory, saveP1RamosDaily, health };

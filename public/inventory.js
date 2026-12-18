@@ -20,7 +20,7 @@
   const sectionNames = { processed: 'Inventario ramos', bulk: 'Flor a granel', guard: 'Flor de guarde' };
   function sectionBreakdown(inventories, processedDay) {
     return inventories.flatMap((item) => Object.entries(item.summary?.sections || item.sections || {}).map(([section, values]) =>
-      `${item.key === 'p1_p2' ? item.label : sectionNames[section]}${section === 'processed' ? ` (día ${processedDay})` : ''}: ${format(values.stems)} tallos`)).join('\n');
+      `${item.key === 'p1_p2' ? item.label : sectionNames[section]}${section === 'processed' && processedDay ? ` (día ${processedDay})` : ''}: ${format(values.stems)} tallos`)).join('\n');
   }
   const model = {
     farmId: null, templates: [], key: null, template: null, data: null,
@@ -110,27 +110,17 @@
     const farmId = model.farmId;
     const selectedDate = model.date;
     const selectedDay = period().day;
-    const isPast = selectedDate < localDate();
     ui.farmTotalCaption.textContent = `TOTAL TALLOS DE TODOS LOS INVENTARIOS DE ESTA FINCA · AL ${selectedDate}`;
     try {
-      if (isPast) {
-        const snapshot = model.historical && model.snapshot
-          ? model.snapshot
-          : await api(`/api/inventory/snapshot/${farmId}/${year}/${month}/${selectedDate}`, { cache: 'no-store' });
-        if (farmId !== model.farmId || selectedDate !== model.date || selectedDay !== period().day) return;
-        const adjusted = summaryForFlowerDay(snapshot.inventories, snapshot.totalStems, Number(snapshot.recordedDate?.slice(-2)));
-        ui.farmTotal.textContent = snapshot.saved ? format(adjusted.total) : '—';
-        ui.farmBreakdown.textContent = snapshot.saved
-          ? `${snapshot.monthlyFallback ? 'Datos de la planilla mensual disponibles. No existe un cierre diario para esta fecha; estos valores pueden incluir cambios posteriores.' : `Cierre: ${snapshot.recordedDate}`}\n${sectionBreakdown(adjusted.inventories.map((item) => ({ ...item, label: model.templates.find((template) => template.key === item.key)?.label || item.key })), period().day)}`
-          : 'No hay cierre de inventario guardado para esta fecha.';
-        return;
-      }
-      const result = await api(`/api/inventory/summary/${farmId}/${year}/${month}`, { cache: 'no-store' });
+      const result = model.historical && model.snapshot ? model.snapshot :
+        await api(`/api/inventory/snapshot/${farmId}/${year}/${month}/${selectedDate}`, { cache: 'no-store' });
       if (farmId !== model.farmId || selectedDate !== model.date || selectedDay !== period().day) return;
-      model.farmSummary = result;
-      const adjusted = summaryForFlowerDay(result.inventories, result.totalStems, result.processedDay);
-      ui.farmTotal.textContent = format(adjusted.total);
-      ui.farmBreakdown.textContent = sectionBreakdown(adjusted.inventories, period().day);
+      ui.farmTotal.textContent = format(result.totalStems);
+      ui.farmBreakdown.textContent = result.hasEntries
+        ? `Ingresado el ${selectedDate}.\n${sectionBreakdown(result.inventories.map((item) => ({
+          ...item, label: model.templates.find((template) => template.key === item.key)?.label || item.key
+        })), null)}`
+        : 'Sin ingresos registrados para esta fecha de inventario.';
     } catch (error) {
       if (farmId !== model.farmId || selectedDate !== model.date) return;
       model.farmSummary = null;
@@ -267,9 +257,7 @@
       return;
     }
     const result = summary();
-    const historyNote = model.historical ? `<p class="inventory-history-note">${model.snapshot?.monthlyFallback
-      ? 'Planilla mensual guardada · Sin copia del cierre para la fecha seleccionada. Los datos pueden incluir cambios posteriores.'
-      : `Inventario guardado al ${escapeHtml(model.snapshot?.recordedDate || model.date)} · Total: ${format(model.snapshot?.totalStems)} tallos`} · Solo lectura.</p>` : '';
+    const historyNote = model.historical ? `<p class="inventory-history-note">Ingresos registrados el ${escapeHtml(model.date)} · Solo lectura.</p>` : '';
     const captureMonth = new Intl.DateTimeFormat('es-CO', { month: 'long', year: 'numeric' }).format(new Date(period().year, period().month - 1, 1));
     ui.editor.innerHTML = `${historyNote}<section class="inventory-card inventory-template-${model.key}"><h2>${sectionNames[model.section]} · ${escapeHtml(model.template.label)}</h2><div class="inventory-selected-date">Flor: día ${period().day} · Planilla: ${captureMonth}</div>${model.section === 'processed' ? processedEditor(result) : gridEditor(result)}${model.monthView ? mobileMonthEditor() : ''}</section>`;
     ui.view.classList.toggle('inventory-month-mode', model.monthView);
@@ -513,7 +501,7 @@
     const url = allFarm
       ? `/api/reports/inventory-summary/${model.farmId}/${year}/${month}.xlsx`
       : `/api/reports/inventory/${model.farmId}/${model.key}/${year}/${month}.xlsx`;
-    window.location.href = `${url}${model.historical ? `?date=${encodeURIComponent(model.date)}` : ''}`;
+    window.location.href = `${url}?date=${encodeURIComponent(model.date)}`;
     showToast('Preparando archivo Excel…');
   }
   ui.export.addEventListener('click', () => exportInventory(false));
