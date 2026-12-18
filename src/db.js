@@ -511,7 +511,8 @@ async function getInventorySnapshot(farmId, year, month, snapshotDate) {
     if (!source || !item.data) return item;
     const data = item.key === 'p1' && dailyRamos !== null ? { ...item.data, processed: dailyRamos } : item.data;
     const summary = inventoryMonthSummary(inventoryTemplate(item.key, source.farmCode), data, year, month,
-      { currentRamos: item.key === 'p1' });
+      { currentRamos: item.key === 'p1', processedDay: item.key === 'p1' && dailyRamos === null
+        ? Number(snapshotDate.slice(-2)) : undefined });
     return { ...item, data, stems: summary.stems, sections: summary.sections };
   });
   return { farmId: Number(farmId), year, month, snapshotDate, saved: Boolean(snapshot),

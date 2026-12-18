@@ -7,6 +7,8 @@ test('Ramos P1 se cuenta una sola vez por inventario diario', () => {
   const result = inventoryMonthSummary(template, data, 2026, 12, { currentRamos: true });
   const latest = inventoryMonthSummary(template, { ...data, processed: { '17:0:B': 2 } }, 2026, 12);
   assert.equal(result.sections.processed.stems, latest.sections.processed.stems);
+  const first = inventoryMonthSummary(template, data, 2026, 12, { currentRamos: true, processedDay: 16 });
+  assert.equal(first.sections.processed.stems, 100 * template.processed.columns.find((column) => column.key === 'B').stems);
 });
 const assert = require('node:assert/strict');
 const { templates, inventoryTemplate, blankInventory, inventoryDays, carryInventoryToNewMonth, normalizeInventory, inventorySummary, inventoryMonthSummary } = require('../src/inventory');
