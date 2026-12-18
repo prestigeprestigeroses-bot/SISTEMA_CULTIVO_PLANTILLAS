@@ -652,4 +652,4 @@ async function health() {
   return { database: 'postgresql', persistent: true };
 }
 
-module.exports = { migrate, getFarms, getReportCapacity, saveReportCapacity, getWeek, getWeekWithDefaults, getProductionRows, replaceWeek, getHistory, getFieldData, saveFieldData, getInventory, getFarmInventories, saveInventory, initializeInventoryMonth, getInventorySnapshot, inventoryEntryDate, ramosBusinessDate, getP1RamosDaily, saveP1RamosDaily, health };
+module.exports = { migrate, getFarms, getReportCapacity, saveReportCapacity, getWeek, getWeekWithDefaults, getProductionRows, replaceWeek, getHistory, getFieldData, saveFieldData, getInventory, getFarmInventories, saveInventory, initializeInventoryMonth, getInventorySnapshot, inventoryEntryDate, ramosBusinessDate, getP1RamosDaily, getP1RamosHistory, saveP1RamosDaily, health };
