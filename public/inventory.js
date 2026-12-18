@@ -114,8 +114,10 @@
     try {
       const result = await api(`/api/inventory/snapshot/${farmId}/${year}/${month}/${selectedDate}?flowerDay=${selectedDay}`, { cache: 'no-store' });
       if (farmId !== model.farmId || selectedDate !== model.date || selectedDay !== period().day) return;
-      ui.farmTotal.textContent = format(result.totalStems);
-      ui.farmBreakdown.textContent = result.fullSnapshot
+      ui.farmTotal.textContent = result.totalStems === null ? '—' : format(result.totalStems);
+      ui.farmBreakdown.textContent = !result.saved
+        ? 'No hay copia completa guardada para esta fecha de inventario.'
+        : result.fullSnapshot
         ? `Planilla completa guardada el ${selectedDate}.\n${sectionBreakdown(result.inventories.map((item) => ({
           ...item, label: model.templates.find((template) => template.key === item.key)?.label || item.key
         })), null)}`

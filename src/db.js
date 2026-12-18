@@ -402,7 +402,10 @@ async function completeInventorySnapshot(farmId, farmCode, year, month, saved, s
   }
   if (farmCode === 'F1') {
     const daily = await getP1RamosHistory(ramosBusinessDate());
-    if (daily !== null) saved.set('p1', { ...(saved.get('p1') || blankInventory()), processed: daily });
+    if (daily !== null) {
+      const existing = saved.get('p1') || blankInventory();
+      saved.set('p1', { ...existing, processed: { ...existing.processed, ...daily } });
+    }
   }
   return inventorySnapshot(farmId, farmCode, year, month, saved, snapshotDate);
 }
