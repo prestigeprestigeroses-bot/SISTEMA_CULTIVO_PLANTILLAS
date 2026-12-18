@@ -26,7 +26,7 @@
     farmId: null, templates: [], key: null, template: null, data: null,
     section: 'processed', date: localDate(), variety: 0, process: null, gridDay: null,
     dirty: false, saved: false, farmSummary: null, monthView: false,
-    historical: false, snapshot: null,
+    historical: false, snapshot: null, businessDate: null, dirtySections: new Set(),
   };
 
   function localDate() {
@@ -144,7 +144,7 @@
     ui.date.type = 'date';
     ui.date.max = localDate();
     ui.date.value = model.date;
-    ui.dateCaption.textContent = 'Fecha del inventario';
+    ui.dateCaption.textContent = model.businessDate ? `Fecha del inventario · Ramos P1: ${model.businessDate} (desde las 6:00 Bogotá)` : 'Fecha del inventario';
     ui.dayLabel.hidden = false;
     ui.day.disabled = false;
     ui.day.innerHTML = Array.from({ length: 31 }, (_, index) =>
@@ -277,8 +277,9 @@
         const initialized = await api(`/api/inventory/initialize/${model.farmId}/${year}/${month}`, { method: 'POST' });
         if (initialized.copied.length) showToast(`Inventario del mes anterior copiado al nuevo mes.`);
       }
-      const response = await api(`/api/inventory/${model.farmId}/${model.key}/${year}/${month}`);
+      const response = await api(`/api/inventory/${model.farmId}/${model.key}/${year}/${month}${model.historical ? '?history=1' : ''}`);
       model.template = response.template;
+      model.businessDate = response.businessDate || null;
       if (model.historical) {
         model.snapshot = await api(`/api/inventory/snapshot/${model.farmId}/${year}/${month}/${model.date}`, { cache: 'no-store' });
         model.data = model.snapshot.inventories.find((item) => item.key === model.key)?.data || null;
@@ -286,9 +287,10 @@
       if (!model.template.sections?.includes(model.section) && model.template.sections) model.section = model.template.sections[0];
       model.saved = model.historical ? Boolean(model.data) : response.saved;
       model.dirty = false;
+      model.dirtySections.clear();
       model.variety = 0;
       model.process = null;
-      model.gridDay = period().day;
+      model.gridDay = model.businessDate ? Number(model.businessDate.slice(-2)) : period().day;
       renderTabs();
       renderEditor();
       ui.save.disabled = model.historical;
@@ -333,17 +335,31 @@
     const farmId = model.farmId;
     const key = model.key;
     const payload = JSON.stringify(model.data);
+    const daily = key === 'p1' && Boolean(model.businessDate);
+    const businessDate = model.businessDate;
+    const sections = [...model.dirtySections];
     ui.save.disabled = true;
     ui.save.textContent = 'Guardando…';
     renderSaveState();
     try {
-      const response = await api(`/api/inventory/${farmId}/${key}/${year}/${month}`, {
-        method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: payload,
-      });
+      const headers = { 'Content-Type': 'application/json' };
+      let response;
+      if (daily && sections.includes('processed')) {
+        response = await api('/api/inventory/p1-ramos-daily', { method: 'PUT', headers,
+          body: JSON.stringify({ businessDate, processed: JSON.parse(payload).processed }) });
+      }
+      if (!daily || sections.some((section) => section !== 'processed')) {
+        const data = JSON.parse(payload);
+        if (daily) delete data.processed;
+        response = await api(`/api/inventory/${farmId}/${key}/${year}/${month}`, {
+          method: 'PUT', headers, body: JSON.stringify(data),
+        });
+      }
       if (isCurrent()) {
-        model.data = response.data;
+        if (response?.data && !daily) model.data = response.data;
         model.saved = true;
         model.dirty = false;
+        model.dirtySections.clear();
       }
       renderSaveState();
       if (isCurrent()) await loadFarmSummary();
@@ -366,7 +382,13 @@
     const response = await api(`/api/inventory/${farmId}/${key}/${year}/${month}`, { cache: 'no-store' });
     if (farmId !== model.farmId || key !== model.key || year !== period().year || month !== period().month ||
       revision !== autosave.revision || model.dirty || autosave.saving || inventoryInputFocused()) return;
-    if (JSON.stringify(model.data) !== JSON.stringify(response.data) ||
+    const businessChanged = response.businessDate !== model.businessDate && Boolean(response.businessDate);
+    if (businessChanged) {
+      model.businessDate = response.businessDate;
+      model.gridDay = Number(response.businessDate.slice(-2));
+      renderTabs();
+    }
+    if (businessChanged || JSON.stringify(model.data) !== JSON.stringify(response.data) ||
       JSON.stringify(model.template) !== JSON.stringify(response.template) || model.saved !== response.saved) {
       const scrollTop = ui.editor.scrollTop;
       const table = ui.editor.querySelector('.inventory-table-scroll');
@@ -447,6 +469,7 @@
     else delete model.data[section][key];
     ui.editor.querySelectorAll(`.inventory-input[data-section="${section}"][data-inventory-key="${key}"]`).forEach((other) => { if (other !== target) other.value = target.value; });
     model.dirty = true;
+    model.dirtySections.add(section);
     autosave.mark();
     renderSaveState();
     updateCalculations();

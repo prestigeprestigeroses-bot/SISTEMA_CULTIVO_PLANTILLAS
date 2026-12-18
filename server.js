@@ -84,6 +84,14 @@ function sendWorkbook(res, buffer, filename) {
 
 async function farmInventorySummary(farm, year, month, processedDay = Number(db.inventoryEntryDate().slice(-2))) {
   const inventories = await db.getFarmInventories(farm.id, farm.code, year, month);
+  if (farm.code === 'F1') {
+    const businessDate = db.ramosBusinessDate();
+    const item = inventories.find((entry) => entry.key === 'p1');
+    if (item && businessDate.startsWith(`${year}-${String(month).padStart(2, '0')}`)) {
+      item.data = { ...item.data, processed: await db.getP1RamosDaily() };
+      processedDay = Number(businessDate.slice(-2));
+    }
+  }
   const list = inventories.map(({ key, data, saved }) => {
     const template = inventoryTemplate(key, farm.code);
     return { key, label: template.label, saved,
@@ -168,7 +176,33 @@ app.get('/api/inventory/snapshot/:farmId/:year/:month/:date', auth.requireRole('
   const farm = await farmById(validateFarmId(req.params.farmId));
   const { year, month } = validateInventoryPeriod(req.params.year, req.params.month);
   const date = validateInventoryDate(req.params.date, year, month);
-  res.json(await db.getInventorySnapshot(farm.id, year, month, date));
+  const snapshot = await db.getInventorySnapshot(farm.id, year, month, date);
+  if (farm.code === 'F1') {
+    const processed = await db.getP1RamosHistory(date);
+    if (processed !== null && !snapshot.saved) {
+      const inventories = await db.getFarmInventories(farm.id, farm.code, year, month);
+      snapshot.inventories = inventories.map((entry) => {
+        const summary = inventoryMonthSummary(inventoryTemplate(entry.key, farm.code), entry.data, year, month,
+          { processedDay: Number(date.slice(-2)) });
+        return { ...entry, stems: summary.stems, sections: summary.sections };
+      });
+      snapshot.saved = true;
+      snapshot.recordedDate = date;
+      snapshot.totalStems = snapshot.inventories.reduce((sum, entry) => sum + entry.stems, 0);
+    }
+    const item = snapshot.inventories.find((entry) => entry.key === 'p1');
+    if (item) {
+      if (processed !== null) {
+        item.data.processed = processed;
+        const summary = inventoryMonthSummary(inventoryTemplate('p1', 'F1'), item.data, year, month,
+          { processedDay: Number(date.slice(-2)) });
+        snapshot.totalStems += summary.stems - item.stems;
+        item.stems = summary.stems;
+        item.sections = summary.sections;
+      }
+    }
+  }
+  res.json(snapshot);
 }));
 
 app.post('/api/inventory/initialize/:farmId/:year/:month', auth.requireRole('postharvest'), asyncRoute(async (req, res) => {
@@ -184,7 +218,18 @@ app.get('/api/inventory/:farmId/:templateKey/:year/:month', auth.requireRole('po
   if (!farm) throw new Error('Finca inválida');
   const template = inventoryTemplate(req.params.templateKey, farm.code);
   const result = await db.getInventory(farmId, req.params.templateKey, year, month);
+  if (req.params.templateKey === 'p1' && farm.code === 'F1' && !req.query.history) {
+    result.data = { ...result.data, processed: await db.getP1RamosDaily() };
+    result.businessDate = db.ramosBusinessDate();
+  }
   res.json({ ...result, template, data: normalizeInventory(template, year, month, result.data) });
+}));
+
+app.put('/api/inventory/p1-ramos-daily', auth.requireRole('postharvest'), asyncRoute(async (req, res) => {
+  if (req.body.businessDate !== db.ramosBusinessDate()) {
+    return res.status(409).json({ error: 'Cambió el día de captura de ramos. Recarga la planilla antes de continuar.' });
+  }
+  res.json(await db.saveP1RamosDaily(req.body.processed));
 }));
 
 app.put('/api/inventory/:farmId/:templateKey/:year/:month', auth.requireRole('postharvest'), asyncRoute(async (req, res) => {

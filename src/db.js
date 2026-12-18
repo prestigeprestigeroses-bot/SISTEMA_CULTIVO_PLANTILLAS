@@ -22,6 +22,7 @@ const memory = {
   fieldWeeks: new Map(),
   inventoryMonths: new Map(),
   inventorySnapshots: new Map(),
+  dailyP1Ramos: new Map(),
   reportCapacity: new Map(P1_CAPACITY.map(([variety, block, plants, beds]) => [
     capacityKey('F1', variety, block), { farmCode: 'F1', variety, block, plants, beds },
   ])),
@@ -34,6 +35,38 @@ function inventoryEntryDate(instant = new Date()) {
   }).formatToParts(instant);
   const values = Object.fromEntries(parts.map((part) => [part.type, part.value]));
   return `${values.year}-${values.month}-${values.day}`;
+}
+
+function ramosBusinessDate(instant = new Date()) {
+  const shifted = new Date(instant.getTime() - 6 * 3600000);
+  const parts = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: 'America/Bogota',
+    year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(shifted)
+    .map((part) => [part.type, part.value]));
+  return `${parts.year}-${parts.month}-${parts.day}`;
+}
+
+async function getP1RamosDaily(instant = new Date(), requestedDate = null) {
+  const date = requestedDate || ramosBusinessDate(instant);
+  if (!pool) return memory.dailyP1Ramos.get(date) || {};
+  const { rows } = await pool.query('SELECT payload FROM p1_ramos_daily WHERE business_date = $1', [date]);
+  return rows[0]?.payload || {};
+}
+
+async function getP1RamosHistory(date) {
+  if (!pool) return memory.dailyP1Ramos.get(date) ?? null;
+  const { rows } = await pool.query('SELECT payload FROM p1_ramos_daily WHERE business_date = $1', [date]);
+  return rows[0]?.payload ?? null;
+}
+
+async function saveP1RamosDaily(input, instant = new Date()) {
+  const date = ramosBusinessDate(instant);
+  const [year, month] = date.split('-').map(Number);
+  const data = normalizeInventory(inventoryTemplate('p1', 'F1'), year, month, { processed: input });
+  if (!pool) memory.dailyP1Ramos.set(date, data.processed);
+  else await pool.query(`INSERT INTO p1_ramos_daily (business_date, payload) VALUES ($1, $2::jsonb)
+    ON CONFLICT (business_date) DO UPDATE SET payload = EXCLUDED.payload, updated_at = NOW()`,
+  [date, JSON.stringify(data.processed)]);
+  return { date, processed: data.processed };
 }
 
 function memoryKey(farmId, year, week) {
@@ -124,6 +157,11 @@ async function migrate() {
       beds INTEGER CHECK (beds BETWEEN 0 AND 100000),
       updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
       PRIMARY KEY (farm_code, variety, block)
+    );
+    CREATE TABLE IF NOT EXISTS p1_ramos_daily (
+      business_date DATE PRIMARY KEY,
+      payload JSONB NOT NULL DEFAULT '{}'::jsonb,
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     );
   `);
 
@@ -314,7 +352,8 @@ async function saveInventory(farmId, templateKey, template, year, month, input, 
   const farmCode = template.farmCode;
   if (!pool) {
     const existing = memory.inventoryMonths.get(key) || blankInventory();
-    memory.inventoryMonths.set(key, JSON.parse(JSON.stringify(template.sections ? { ...existing, ...data } : data)));
+    const changed = Object.fromEntries(Object.entries(data).filter(([section]) => Object.hasOwn(input, section)));
+    memory.inventoryMonths.set(key, JSON.parse(JSON.stringify({ ...existing, ...changed })));
     const saved = new Map();
     for (const [inventoryKey] of Object.entries(templates)) {
       const value = memory.inventoryMonths.get(`${farmId}:${inventoryKey}:${year}:${month}`);
@@ -332,7 +371,8 @@ async function saveInventory(farmId, templateKey, template, year, month, input, 
         [farmId, templateKey, year, month],
       );
       const existing = rows[0]?.payload || blankInventory();
-      const stored = template.sections ? { ...existing, ...data } : data;
+      const stored = template.sections ? { ...existing, ...data } :
+        { ...existing, ...Object.fromEntries(Object.entries(data).filter(([section]) => Object.hasOwn(input, section))) };
       await client.query(`
         INSERT INTO monthly_inventories (farm_id, template_key, inventory_year, inventory_month, payload)
         VALUES ($1, $2, $3, $4, $5::jsonb)
@@ -612,4 +652,4 @@ async function health() {
   return { database: 'postgresql', persistent: true };
 }
 
-module.exports = { migrate, getFarms, getReportCapacity, saveReportCapacity, getWeek, getWeekWithDefaults, getProductionRows, replaceWeek, getHistory, getFieldData, saveFieldData, getInventory, getFarmInventories, saveInventory, initializeInventoryMonth, getInventorySnapshot, inventoryEntryDate, health };
+module.exports = { migrate, getFarms, getReportCapacity, saveReportCapacity, getWeek, getWeekWithDefaults, getProductionRows, replaceWeek, getHistory, getFieldData, saveFieldData, getInventory, getFarmInventories, saveInventory, initializeInventoryMonth, getInventorySnapshot, inventoryEntryDate, ramosBusinessDate, getP1RamosDaily, saveP1RamosDaily, health };

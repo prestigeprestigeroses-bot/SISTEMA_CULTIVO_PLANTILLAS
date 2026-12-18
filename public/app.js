@@ -38,7 +38,10 @@ function createAutosave(persist, delay = 1000) {
     try { success = await pending; }
     catch (error) { showToast(error.message || 'No se pudo autoguardar', 'error'); success = false; }
     finally { pending = null; renderSaveState(); }
-    if (!success) return false;
+    if (!success) {
+      if (revision !== savedRevision) timer = setTimeout(() => { void flush(); }, 15000);
+      return false;
+    }
     savedRevision = savingRevision;
     return flush();
   }
