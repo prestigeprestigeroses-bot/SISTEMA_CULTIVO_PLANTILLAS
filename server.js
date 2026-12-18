@@ -178,7 +178,8 @@ async function inventoryHistoryView(farm, year, month, date) {
   // They are historical copies, and can include quantities from earlier days.
   if (!captures.length) {
     const legacy = await db.getInventorySnapshot(farm.id, year, month, date);
-    if (legacy.saved) return { ...legacy, hasEntries: true, legacySnapshot: true };
+    if (legacy.saved) return { ...legacy, hasEntries: false, legacySnapshot: true,
+      historicalTotalStems: legacy.totalStems, totalStems: 0 };
     if (farm.code === 'F1') {
       const processed = await db.getP1RamosHistory(date);
       if (processed !== null) {
@@ -186,10 +187,20 @@ async function inventoryHistoryView(farm, year, month, date) {
         const data = { processed, bulk: {}, guard: {} };
         const summary = inventoryMonthSummary(template, data, year, month, { processedDay: Number(date.slice(-2)) });
         return { farmId: Number(farm.id), year, month, snapshotDate: date, recordedDate: date,
-          saved: true, hasEntries: true, legacySnapshot: true,
+          saved: true, hasEntries: false, legacySnapshot: true, historicalTotalStems: summary.stems,
           inventories: [{ key: 'p1', data, sections: summary.sections, stems: summary.stems }],
-          totalStems: summary.stems };
+          totalStems: 0 };
       }
+    }
+  }
+  // Monthly sheets predate dated captures. Keep them accessible for consultation
+  // without assigning their quantities to the selected entry date.
+  if (!captures.length) {
+    const monthly = (await db.getFarmInventories(farm.id, farm.code, year, month)).filter((entry) => entry.saved);
+    if (monthly.length) {
+      return { farmId: Number(farm.id), year, month, snapshotDate: date, recordedDate: date,
+        saved: true, hasEntries: false, monthlyFallback: true, totalStems: 0,
+        inventories: [], monthlyInventories: monthly.map(({ key, data }) => ({ key, data })) };
     }
   }
   const entries = Object.entries(templates).filter(([, template]) => template.farmCode === farm.code)
@@ -314,13 +325,15 @@ app.get('/api/reports/inventory/:farmId/:templateKey/:year/:month.xlsx', auth.re
   const snapshot = date ? await inventoryHistoryView(farm, year, month, date) : null;
   if (date && !snapshot.saved) return res.status(404).json({ error: 'No hay inventario guardado para esa fecha' });
   const data = snapshot
-    ? snapshot.inventories.find((item) => item.key === req.params.templateKey)?.data
+    ? (snapshot.inventories.find((item) => item.key === req.params.templateKey) ||
+       snapshot.monthlyInventories?.find((item) => item.key === req.params.templateKey))?.data
     : (await db.getInventory(farm.id, req.params.templateKey, year, month)).data;
   if (!data) return res.status(404).json({ error: 'No hay inventario guardado para esa fecha' });
   const recordedDate = snapshot?.recordedDate || date || db.inventoryEntryDate();
   const buffer = await buildInventoryWorkbook({ farm, template, year, month, data,
-    processedDay: snapshot ? undefined : Number(recordedDate.slice(-2)) });
-  sendWorkbook(res, buffer, `Inventario_${farm.code}_${req.params.templateKey}_${recordedDate}.xlsx`);
+    processedDay: snapshot?.legacySnapshot ? Number(recordedDate.slice(-2)) :
+      snapshot ? undefined : Number(recordedDate.slice(-2)) });
+  sendWorkbook(res, buffer, `Inventario_${farm.code}_${req.params.templateKey}_${snapshot?.monthlyFallback || snapshot?.legacySnapshot ? 'historico_' : ''}${recordedDate}.xlsx`);
 }));
 
 app.get('/api/reports/inventory-summary/:farmId/:year/:month.xlsx', auth.requireRole('postharvest', 'viewer'), asyncRoute(async (req, res) => {
@@ -331,16 +344,17 @@ app.get('/api/reports/inventory-summary/:farmId/:year/:month.xlsx', auth.require
   if (date && !snapshot.saved) return res.status(404).json({ error: 'No hay inventario guardado para esa fecha' });
   const processedDay = snapshot ? undefined : Number(db.inventoryEntryDate().slice(-2));
   const result = snapshot ? {
-    inventories: snapshot.inventories.map((item) => {
+    inventories: (snapshot.monthlyInventories || snapshot.inventories).map((item) => {
       const template = inventoryTemplate(item.key, farm.code);
       return { key: item.key, label: template.label,
-        summary: inventoryMonthSummary(template, item.data, year, month, { processedDay }) };
+        summary: inventoryMonthSummary(template, item.data, year, month,
+          snapshot.monthlyFallback ? {} : { processedDay }) };
     }),
-    processedDay,
+    processedDay: snapshot.monthlyFallback ? undefined : processedDay,
   } : await farmInventorySummary(farm, year, month, processedDay);
   const buffer = await buildFarmInventoryWorkbook({ farm, year, month,
     summaries: result.inventories, processedDay: result.processedDay });
-  sendWorkbook(res, buffer, `Total_inventarios_${farm.code}_${snapshot?.recordedDate || date || `${year}-${String(month).padStart(2, '0')}`}.xlsx`);
+  sendWorkbook(res, buffer, `Total_inventarios_${farm.code}_${snapshot?.monthlyFallback || snapshot?.legacySnapshot ? 'historico_' : ''}${snapshot?.recordedDate || date || `${year}-${String(month).padStart(2, '0')}`}.xlsx`);
 }));
 
 app.get('*', (_req, res) => res.sendFile(path.join(__dirname, 'public', 'index.html')));

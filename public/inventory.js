@@ -110,13 +110,17 @@
     const farmId = model.farmId;
     const selectedDate = model.date;
     const selectedDay = period().day;
-    ui.farmTotalCaption.textContent = `TOTAL TALLOS DE TODOS LOS INVENTARIOS DE ESTA FINCA · AL ${selectedDate}`;
+    ui.farmTotalCaption.textContent = `TOTAL TALLOS INGRESADOS EN ESTA FINCA · ${selectedDate}`;
     try {
       const result = model.historical && model.snapshot ? model.snapshot :
         await api(`/api/inventory/snapshot/${farmId}/${year}/${month}/${selectedDate}`, { cache: 'no-store' });
       if (farmId !== model.farmId || selectedDate !== model.date || selectedDay !== period().day) return;
       ui.farmTotal.textContent = format(result.totalStems);
-      ui.farmBreakdown.textContent = result.hasEntries
+      ui.farmBreakdown.textContent = result.legacySnapshot
+        ? `Copia histórica disponible: ${format(result.historicalTotalStems)} tallos. El ingreso exacto de esa fecha no se puede separar de la copia.`
+        : result.monthlyFallback
+        ? 'Sin ingreso fechado disponible. Puedes consultar la planilla mensual histórica debajo.'
+        : result.hasEntries
         ? `${result.legacySnapshot ? 'Copia histórica de esa fecha. Puede incluir datos anteriores.' : `Ingresado el ${selectedDate}.`}\n${sectionBreakdown(result.inventories.map((item) => ({
           ...item, label: model.templates.find((template) => template.key === item.key)?.label || item.key
         })), null)}`
@@ -257,7 +261,9 @@
       return;
     }
     const result = summary();
-    const historyNote = model.historical ? `<p class="inventory-history-note">${model.snapshot?.legacySnapshot
+    const historyNote = model.historical ? `<p class="inventory-history-note">${model.snapshot?.monthlyFallback
+      ? 'Planilla mensual histórica disponible. No se conoce la fecha exacta de ingreso de estas casillas. El total de ingresos de la fecha roja permanece en cero.'
+      : model.snapshot?.legacySnapshot
       ? 'Copia histórica guardada en esa fecha; puede incluir registros anteriores.'
       : `Ingresos registrados el ${escapeHtml(model.date)}.`} Solo lectura.</p>` : '';
     const captureMonth = new Intl.DateTimeFormat('es-CO', { month: 'long', year: 'numeric' }).format(new Date(period().year, period().month - 1, 1));
@@ -294,7 +300,13 @@
       model.businessDate = response.businessDate || null;
       if (model.historical) {
         model.snapshot = await api(`/api/inventory/snapshot/${model.farmId}/${year}/${month}/${model.date}`, { cache: 'no-store' });
-        model.data = model.snapshot.inventories.find((item) => item.key === model.key)?.data || null;
+        model.data = model.snapshot.inventories.find((item) => item.key === model.key)?.data ||
+          model.snapshot.monthlyInventories?.find((item) => item.key === model.key)?.data || null;
+        if (model.snapshot.monthlyFallback) {
+          model.monthView = true;
+          ui.monthToggle.setAttribute('aria-pressed', 'true');
+          ui.monthToggle.textContent = '← Captura por día';
+        }
       } else model.data = response.data;
       if (!model.template.sections?.includes(model.section) && model.template.sections) model.section = model.template.sections[0];
       model.saved = model.historical ? Boolean(model.data) : response.saved;

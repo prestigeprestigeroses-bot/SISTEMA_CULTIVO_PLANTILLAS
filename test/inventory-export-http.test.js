@@ -70,6 +70,21 @@ test('la consulta recupera una copia fechada anterior a las capturas y deja en c
   }
   const previous = await query('2087-11-12');
   assert.equal(previous.legacySnapshot, true);
-  assert.equal(previous.totalStems, 3 * inventoryTemplate('p2', 'F2').bulk[0].stemsPerBunch);
+  assert.equal(previous.totalStems, 0);
+  assert.equal(previous.historicalTotalStems, 3 * inventoryTemplate('p2', 'F2').bulk[0].stemsPerBunch);
   assert.equal((await query('2087-11-13')).totalStems, 0);
+});
+
+test('la planilla antigua sigue visible sin atribuirla a un ingreso diario', async () => {
+  await db.saveInventory(2, 'p2', inventoryTemplate('p2', 'F2'), 2086, 11,
+    { bulk: { '0:28': 3 } }, new Date('2086-12-01T15:00:00Z'), { capture: false });
+  const route = app._router.stack.find((layer) =>
+    layer.route?.path === '/api/inventory/snapshot/:farmId/:year/:month/:date')
+    .route.stack.at(-1).handle;
+  const res = { json(value) { this.value = value; } };
+  await route({ params: { farmId: '2', year: '2086', month: '11', date: '2086-11-13' } },
+    res, (error) => { throw error; });
+  assert.equal(res.value.totalStems, 0);
+  assert.equal(res.value.monthlyFallback, true);
+  assert.equal(res.value.monthlyInventories[0].data.bulk['0:28'], 3);
 });
