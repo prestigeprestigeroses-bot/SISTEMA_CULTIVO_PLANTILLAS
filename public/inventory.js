@@ -109,6 +109,7 @@
     const { year, month } = period();
     const farmId = model.farmId;
     const selectedDate = model.date;
+    const selectedDay = period().day;
     const isPast = selectedDate < localDate();
     ui.farmTotalCaption.textContent = `TOTAL TALLOS DE TODOS LOS INVENTARIOS DE ESTA FINCA · AL ${selectedDate}`;
     try {
@@ -116,24 +117,43 @@
         const snapshot = model.historical && model.snapshot
           ? model.snapshot
           : await api(`/api/inventory/snapshot/${farmId}/${year}/${month}/${selectedDate}`, { cache: 'no-store' });
-        if (farmId !== model.farmId || selectedDate !== model.date) return;
-        ui.farmTotal.textContent = snapshot.saved ? format(snapshot.totalStems) : '—';
+        if (farmId !== model.farmId || selectedDate !== model.date || selectedDay !== period().day) return;
+        const adjusted = summaryForFlowerDay(snapshot.inventories, snapshot.totalStems, Number(snapshot.recordedDate?.slice(-2)));
+        ui.farmTotal.textContent = snapshot.saved ? format(adjusted.total) : '—';
         ui.farmBreakdown.textContent = snapshot.saved
-          ? `Cierre: ${snapshot.recordedDate}\n${sectionBreakdown(snapshot.inventories.map((item) => ({ ...item, label: model.templates.find((template) => template.key === item.key)?.label || item.key })), Number(snapshot.recordedDate.slice(-2)))}`
+          ? `Cierre: ${snapshot.recordedDate}\n${sectionBreakdown(adjusted.inventories.map((item) => ({ ...item, label: model.templates.find((template) => template.key === item.key)?.label || item.key })), period().day)}`
           : 'No hay cierre de inventario guardado para esta fecha.';
         return;
       }
       const result = await api(`/api/inventory/summary/${farmId}/${year}/${month}`, { cache: 'no-store' });
-      if (farmId !== model.farmId || selectedDate !== model.date) return;
+      if (farmId !== model.farmId || selectedDate !== model.date || selectedDay !== period().day) return;
       model.farmSummary = result;
-      ui.farmTotal.textContent = format(result.totalStems);
-      ui.farmBreakdown.textContent = sectionBreakdown(result.inventories, result.processedDay);
+      const adjusted = summaryForFlowerDay(result.inventories, result.totalStems, result.processedDay);
+      ui.farmTotal.textContent = format(adjusted.total);
+      ui.farmBreakdown.textContent = sectionBreakdown(adjusted.inventories, period().day);
     } catch (error) {
       if (farmId !== model.farmId || selectedDate !== model.date) return;
       model.farmSummary = null;
       ui.farmTotal.textContent = '—';
       ui.farmBreakdown.textContent = error.message;
     }
+  }
+
+  function summaryForFlowerDay(inventories, total, sourceDay) {
+    const day = period().day;
+    if (model.key !== 'p1' || !model.template?.processed || !inventories) return { inventories, total };
+    const entry = inventories.find((item) => item.key === 'p1');
+    if (!entry) return { inventories, total };
+    const previous = (entry.sections || entry.summary?.sections)?.processed?.stems || 0;
+    const data = model.data || entry.data;
+    if (!data?.processed) return { inventories, total };
+    const stems = model.template.processed.varieties.reduce((sum, _, row) => sum +
+      model.template.processed.columns.reduce((n, col) => n + (col.stems || 0) *
+        (data.processed[`${day}:${row}:${col.key}`] || 0), 0), 0);
+    return { total: total - previous + stems,
+      inventories: inventories.map((item) => item.key !== 'p1' ? item : { ...item,
+        sections: { ...(item.sections || item.summary?.sections), processed: { stems } },
+        summary: undefined }) };
   }
 
   function renderTabs() {
@@ -290,7 +310,8 @@
       model.dirtySections.clear();
       model.variety = 0;
       model.process = null;
-      model.gridDay = model.businessDate ? Number(model.businessDate.slice(-2)) : period().day;
+      model.gridDay = model.historical ? period().calendarDay :
+        model.businessDate ? Number(model.businessDate.slice(-2)) : period().calendarDay;
       renderTabs();
       renderEditor();
       ui.save.disabled = model.historical;
@@ -449,6 +470,7 @@
     if (!Number.isInteger(day) || day < 1 || day > 31) return;
     model.gridDay = day;
     renderEditor();
+    void loadFarmSummary();
   });
   ui.editor.addEventListener('change', (event) => {
     if (event.target.id === 'inventoryVariety') model.variety = Number(event.target.value);
