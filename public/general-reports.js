@@ -27,6 +27,7 @@
   const selectedVarieties = new Set();
   const individualOpen = new Set();
   const bunchesOpen = new Set();
+  const bunchesForm = new Map();
   const capacityByKey = new Map();
   const capacitySaveQueues = new Map();
   let capacitySaving = 0;
@@ -251,11 +252,14 @@
       if (!blockColors.has(block)) blockColors.set(block, blockColors.size % 2);
     });
     const colors = item.farmCode === 'F2' ? ['#c4def2', '#e1eff9'] : ['#c7dfb5', '#e5efda'];
-    const total = rows.reduce((sum, row) => sum + row.bunches, 0);
+    const forms = [...new Set(rows.map((row) => row.form))].sort(compare);
+    const selected = bunchesForm.get(item.farmCode) || '';
+    const visibleRows = selected ? rows.filter((row) => row.form === selected) : rows;
+    const total = visibleRows.reduce((sum, row) => sum + row.bunches, 0);
     return `<details class="reports-individual reports-bunches" data-bunches-farm="${item.farmCode}" ${bunchesOpen.has(item.farmCode) ? 'open' : ''}><summary>Ver total de tabacos por variedad, bloque y largo · ${format(total)}</summary>
       <p>Agrupado por bloque, variedad y tamaño registrado. Se cuenta un tabaco por código de barras distinto.</p>
-      <div class="reports-table-wrap"><table class="reports-table"><thead><tr><th>Bloque</th><th>Variedad</th><th>Largo / tamaño</th><th>Fin de corte / Nacional</th><th>Tabacos</th><th>Tallos</th></tr></thead>
-      <tbody>${rows.map((row) => `<tr style="background:${colors[blockColors.get(String(row.block ?? ''))]}"><td>${escape(row.block)}</td><td>${escape(row.variety)}</td><td>${escape(row.size)}</td><td>${escape(row.form)}</td><td>${format(row.bunches)}</td><td>${format(row.stems)}</td></tr>`).join('') || '<tr><td colspan="6">Sin datos.</td></tr>'}</tbody></table></div></details>`;
+      <div class="reports-table-wrap"><table class="reports-table"><thead><tr><th>Bloque</th><th>Variedad</th><th>Largo / tamaño</th><th>Fin de corte / Nacional<br><select class="reports-bunches-form" aria-label="Filtrar fin de corte o nacional"><option value="">Todos</option>${[...new Set([...forms, ...(selected ? [selected] : [])])].map((form) => `<option value="${escape(form)}" ${form === selected ? 'selected' : ''}>${escape(form)}</option>`).join('')}</select></th><th>Tabacos</th><th>Tallos</th></tr></thead>
+      <tbody>${visibleRows.map((row) => `<tr style="background:${colors[blockColors.get(String(row.block ?? ''))]}"><td>${escape(row.block)}</td><td>${escape(row.variety)}</td><td>${escape(row.size)}</td><td>${escape(row.form)}</td><td>${format(row.bunches)}</td><td>${format(row.stems)}</td></tr>`).join('') || '<tr><td colspan="6">Sin datos.</td></tr>'}</tbody></table></div></details>`;
   }
 
   function renderFarm(item, months) {
@@ -289,13 +293,25 @@
     const months = monthsInRange(report.filters.from, report.filters.to);
     field('reportsResults').innerHTML = report.results.map((item) => renderFarm(item, months)).join('');
     field('reportsResults').querySelectorAll('.reports-pivot').forEach(updateCapacityTotals);
-    field('reportsResults').querySelectorAll('.reports-bunches').forEach((details) => {
+    const bindBunches = (details) => {
+      details.querySelector('.reports-bunches-form').addEventListener('change', (event) => {
+        const farm = details.dataset.bunchesFarm;
+        bunchesForm.set(farm, event.target.value);
+        bunchesOpen.add(farm);
+        const item = result[farm];
+        const template = document.createElement('template');
+        template.innerHTML = renderBunches(item);
+        const replacement = template.content.firstElementChild;
+        details.replaceWith(replacement);
+        bindBunches(replacement);
+      });
       details.querySelector('summary').addEventListener('click', () => {
         const farm = details.dataset.bunchesFarm;
         if (details.open) bunchesOpen.delete(farm);
         else bunchesOpen.add(farm);
       });
-    });
+    };
+    field('reportsResults').querySelectorAll('.reports-bunches').forEach(bindBunches);
     field('reportsResults').querySelectorAll('.reports-individual[data-farm]').forEach((details) => {
       details.addEventListener('toggle', () => {
         if (details.open) individualOpen.add(details.dataset.farm);
