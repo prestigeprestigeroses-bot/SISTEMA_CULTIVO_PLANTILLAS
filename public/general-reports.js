@@ -256,10 +256,12 @@
     const selected = bunchesForm.get(item.farmCode) || '';
     const visibleRows = selected ? rows.filter((row) => row.form === selected) : rows;
     const total = visibleRows.reduce((sum, row) => sum + row.bunches, 0);
+    const totalStems = visibleRows.reduce((sum, row) => sum + row.stems, 0);
     return `<details class="reports-individual reports-bunches" data-bunches-farm="${item.farmCode}" ${bunchesOpen.has(item.farmCode) ? 'open' : ''}><summary>Ver total de tabacos por variedad, bloque y largo · ${format(total)}</summary>
       <p>Agrupado por bloque, variedad y tamaño registrado. Se cuenta un tabaco por código de barras distinto.</p>
       <div class="reports-table-wrap"><table class="reports-table"><thead><tr><th>Bloque</th><th>Variedad</th><th>Largo / tamaño</th><th>Fin de corte / Nacional<br><select class="reports-bunches-form" aria-label="Filtrar fin de corte o nacional"><option value="">Todos</option>${[...new Set([...forms, ...(selected ? [selected] : [])])].map((form) => `<option value="${escape(form)}" ${form === selected ? 'selected' : ''}>${escape(form)}</option>`).join('')}</select></th><th>Tabacos</th><th>Tallos</th></tr></thead>
-      <tbody>${visibleRows.map((row) => `<tr style="background:${colors[blockColors.get(String(row.block ?? ''))]}"><td>${escape(row.block)}</td><td>${escape(row.variety)}</td><td>${escape(row.size)}</td><td>${escape(row.form)}</td><td>${format(row.bunches)}</td><td>${format(row.stems)}</td></tr>`).join('') || '<tr><td colspan="6">Sin datos.</td></tr>'}</tbody></table></div></details>`;
+      <tbody>${visibleRows.map((row) => `<tr style="background:${colors[blockColors.get(String(row.block ?? ''))]}"><td>${escape(row.block)}</td><td>${escape(row.variety)}</td><td>${escape(row.size)}</td><td>${escape(row.form)}</td><td>${format(row.bunches)}</td><td>${format(row.stems)}</td></tr>`).join('') || '<tr><td colspan="6">Sin datos.</td></tr>'}</tbody>
+      <tfoot><tr><th colspan="4" scope="row">Total</th><td>${format(total)}</td><td>${format(totalStems)}</td></tr></tfoot></table></div></details>`;
   }
 
   function renderFarm(item, months) {

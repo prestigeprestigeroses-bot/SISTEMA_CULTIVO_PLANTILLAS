@@ -249,6 +249,25 @@ body.role-viewer #saveButton, body.role-viewer #saveSheetButton, body.role-viewe
 .reports-individual { margin-top: 16px; }
 .reports-individual summary { display: list-item; width: fit-content; padding: 9px 12px; border: 1px solid var(--line); border-radius: 8px; color: var(--forest-900); background: var(--leaf-pale); font-size: 12px; font-weight: 800; cursor: pointer; }
 .reports-individual .reports-table-wrap { margin-top: 10px; }
+.reports-bunches .reports-table th:nth-child(5),
+.reports-bunches .reports-table td:nth-child(5) {
+  background: #baff24;
+  color: #173308;
+  font-weight: 700;
+}
+.reports-bunches .reports-table tfoot th,
+.reports-bunches .reports-table tfoot td {
+  position: static;
+  background: #dcebd8;
+  color: #173b2c;
+  font-weight: 800;
+  padding: 10px;
+  border-top: 2px solid #678b69;
+}
+.reports-bunches .reports-table tfoot td:nth-child(2) {
+  background: #baff24;
+  color: #173308;
+}
 .reports-view [hidden] { display: none !important; }
 @media (max-width: 760px) {
   .reports-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-areas: "week week" "from to" "farm block" "variety variety" "stage form" "field search" "submit submit"; }
