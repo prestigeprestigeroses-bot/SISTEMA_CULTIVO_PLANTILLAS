@@ -241,12 +241,21 @@
   }
 
   function renderBunches(item) {
-    const rows = item.bunches || [];
+    const compare = (a, b) => String(a ?? '').localeCompare(String(b ?? ''), 'es', { numeric: true });
+    const rows = [...(item.bunches || [])].sort((a, b) =>
+      compare(a.block, b.block) || compare(a.variety, b.variety) ||
+      compare(a.size, b.size) || compare(a.form, b.form));
+    const blockColors = new Map();
+    rows.forEach((row) => {
+      const block = String(row.block ?? '');
+      if (!blockColors.has(block)) blockColors.set(block, blockColors.size % 2);
+    });
+    const colors = item.farmCode === 'F2' ? ['#c4def2', '#e1eff9'] : ['#c7dfb5', '#e5efda'];
     const total = rows.reduce((sum, row) => sum + row.bunches, 0);
     return `<details class="reports-individual reports-bunches" data-bunches-farm="${item.farmCode}" ${bunchesOpen.has(item.farmCode) ? 'open' : ''}><summary>Ver total de tabacos por variedad, bloque y largo · ${format(total)}</summary>
-      <p>Agrupado por variedad, bloque y tamaño registrado. Se cuenta un tabaco por código de barras distinto.</p>
-      <div class="reports-table-wrap"><table class="reports-table"><thead><tr><th>Variedad</th><th>Bloque</th><th>Largo / tamaño</th><th>Fin de corte / Nacional</th><th>Tabacos</th><th>Tallos</th></tr></thead>
-      <tbody>${rows.map((row, index) => `<tr style="background:${(item.farmCode === 'F2' ? ['#c4def2', '#e1eff9'] : ['#c7dfb5', '#e5efda'])[index % 2]}"><td>${escape(row.variety)}</td><td>${escape(row.block)}</td><td>${escape(row.size)}</td><td>${escape(row.form)}</td><td>${format(row.bunches)}</td><td>${format(row.stems)}</td></tr>`).join('') || '<tr><td colspan="6">Sin datos.</td></tr>'}</tbody></table></div></details>`;
+      <p>Agrupado por bloque, variedad y tamaño registrado. Se cuenta un tabaco por código de barras distinto.</p>
+      <div class="reports-table-wrap"><table class="reports-table"><thead><tr><th>Bloque</th><th>Variedad</th><th>Largo / tamaño</th><th>Fin de corte / Nacional</th><th>Tabacos</th><th>Tallos</th></tr></thead>
+      <tbody>${rows.map((row) => `<tr style="background:${colors[blockColors.get(String(row.block ?? ''))]}"><td>${escape(row.block)}</td><td>${escape(row.variety)}</td><td>${escape(row.size)}</td><td>${escape(row.form)}</td><td>${format(row.bunches)}</td><td>${format(row.stems)}</td></tr>`).join('') || '<tr><td colspan="6">Sin datos.</td></tr>'}</tbody></table></div></details>`;
   }
 
   function renderFarm(item, months) {
