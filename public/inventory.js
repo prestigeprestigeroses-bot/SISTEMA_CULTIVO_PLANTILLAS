@@ -127,7 +127,9 @@
       ui.farmBreakdown.textContent = result.entryDateOnly
         ? (result.hasEntries ? `Cambios registrados el ${selectedDate}.\n${sectionBreakdown(result.inventories.map((item) => ({
           ...item, label: model.templates.find((template) => template.key === item.key)?.label || item.key
-        })), null)}` : 'Sin ingresos registrados en esta fecha. La planilla mensual se conserva.')
+        })), null)}` : `Sin ingresos nuevos en esta fecha. Se conservan los saldos de guarde y flor que amanece.\n${sectionBreakdown(result.inventories.map((item) => ({
+          ...item, label: model.templates.find((template) => template.key === item.key)?.label || item.key
+        })), null)}`)
         : !result.saved
         ? 'No hay copia completa guardada para esta fecha de inventario.'
         : result.monthlyFallback

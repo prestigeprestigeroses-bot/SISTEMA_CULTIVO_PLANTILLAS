@@ -106,7 +106,7 @@ test('el total de la fecha roja incluye varios días de flor y conserva la copia
   assert.ok(second.totalStems > first.totalStems);
 });
 
-test('el total de hoy refleja los ingresos fechados, no la planilla sin captura', async () => {
+test('el total de hoy conserva guarde y limita granel a los ingresos fechados', async () => {
   const template = inventoryTemplate('p2', 'F2');
   const date = db.inventoryEntryDate();
   const [year, month] = date.split('-').map(Number);
@@ -119,7 +119,24 @@ test('el total de hoy refleja los ingresos fechados, no la planilla sin captura'
   await route({ params: { farmId: '2', year, month, date }, query: { flowerDay: '17' } }, res, (error) => { throw error; });
   const { inventoryMonthSummary } = require('../src/inventory');
   assert.equal(res.value.totalStems, inventoryMonthSummary(template,
-    { processed: {}, bulk: { '0:2': 2, '0:17': 3 }, guard: {} }, year, month).stems);
+    { processed: {}, bulk: { '0:2': 2, '0:17': 3 }, guard: { '0:8': 1 } }, year, month).stems);
+});
+
+test('guarde y flor que amanece conservan su saldo al consultar un día sin ingresos', async () => {
+  const date = new Date('2083-11-12T16:00:00Z');
+  await db.saveInventory(1, 'p1_p2', inventoryTemplate('p1_p2', 'F1'), 2083, 11, { bulk: { '0:11': 2 } }, date);
+  await db.saveInventory(1, 'p1', inventoryTemplate('p1', 'F1'), 2083, 11,
+    { bulk: { '0:11': 3 }, guard: { '0:11': 4 } }, date);
+  const route = app._router.stack.find((layer) =>
+    layer.route?.path === '/api/inventory/snapshot/:farmId/:year/:month/:date').route.stack.at(-1).handle;
+  const res = { json(value) { this.value = value; } };
+  await route({ params: { farmId: '1', year: '2083', month: '11', date: '2083-11-13' } },
+    res, (error) => { throw error; });
+  const p1 = res.value.inventories.find((item) => item.key === 'p1');
+  const fromP2 = res.value.inventories.find((item) => item.key === 'p1_p2');
+  assert.equal(p1.sections.bulk.stems, 0);
+  assert.equal(p1.sections.guard.stems, 4 * inventoryTemplate('p1', 'F1').guard[0].stemsPerBunch);
+  assert.equal(fromP2.sections.bulk.stems, 2 * inventoryTemplate('p1_p2', 'F1').bulk[0].stemsPerBunch);
 });
 
 test('Ramos histórico usa exclusivamente la fecha consultada', async () => {

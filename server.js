@@ -176,8 +176,18 @@ app.get('/api/inventory/summary/:farmId/:year/:month', auth.requireRole('posthar
 async function inventoryHistoryView(farm, year, month, date) {
   const captures = await db.getInventoryCaptures(farm.id, farm.code, year, month, date);
   const byKey = new Map(captures.map(({ key, data }) => [key, data]));
+  // Guarde and the separate P1 "Flor que amanece de P2" retain their
+  // worksheet balances across dates. Never carry Ramos or ordinary granel here.
+  const prior = await db.getInventorySnapshot(farm.id, year, month, date, { prior: true });
+  const liveEntries = date === db.inventoryEntryDate()
+    ? await db.getFarmInventories(farm.id, farm.code, year, month) : [];
   const inventories = Object.entries(templates).filter(([, template]) => template.farmCode === farm.code).map(([key]) => {
-    const data = byKey.get(key) || { processed: {}, bulk: {}, guard: {} };
+    const captured = byKey.get(key) || { processed: {}, bulk: {}, guard: {} };
+    const previous = prior.inventories?.find((item) => item.key === key)?.data;
+    const retained = liveEntries.find((item) => item.key === key)?.data || previous;
+    const data = { ...captured,
+      guard: retained?.guard || captured.guard,
+      ...(key === 'p1_p2' ? { bulk: retained?.bulk || captured.bulk } : {}) };
     const summary = inventoryMonthSummary(inventoryTemplate(key, farm.code), data, year, month);
     return { key, data, sections: summary.sections, stems: summary.stems };
   });
