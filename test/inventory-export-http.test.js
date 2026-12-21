@@ -70,7 +70,7 @@ test('la consulta recupera los ingresos de la fecha sin arrastrarlos al día sig
     return res.value;
   }
   const previous = await query('2087-11-12');
-  assert.equal(previous.entryDateOnly, true);
+  assert.equal(previous.fullSnapshot, true);
   assert.equal(previous.totalStems, 3 * inventoryTemplate('p2', 'F2').bulk[0].stemsPerBunch);
   const later = await query('2087-11-13');
   assert.equal(later.hasEntries, false);
@@ -138,6 +138,20 @@ test('granel, guarde y flor que amanece conservan sus 31 días al consultar sin 
   assert.equal(p1.sections.bulk.stems, 0);
   assert.equal(p1.sections.guard.stems, 0);
   assert.equal(fromP2.sections.bulk.stems, 0);
+});
+
+test('recupera la planilla completa de una fecha histórica con capturas parciales', async () => {
+  const template = inventoryTemplate('p2', 'F2');
+  await db.saveInventory(2, 'p2', template, 2082, 11,
+    { bulk: { '0:1': 2, '0:31': 3 }, guard: { '0:4': 1 } }, new Date('2082-11-04T16:00:00Z'));
+  await db.saveInventory(2, 'p2', template, 2082, 11,
+    { bulk: { '0:1': 4, '0:31': 3 }, guard: { '0:4': 1 } }, new Date('2082-11-05T16:00:00Z'));
+  const route = app._router.stack.find((layer) =>
+    layer.route?.path === '/api/inventory/snapshot/:farmId/:year/:month/:date').route.stack.at(-1).handle;
+  const res = { json(value) { this.value = value; } };
+  await route({ params: { farmId: '2', year: '2082', month: '11', date: '2082-11-05' } },
+    res, (error) => { throw error; });
+  assert.equal(res.value.totalStems, 7 * template.bulk[0].stemsPerBunch + template.guard[0].stemsPerBunch);
 });
 
 test('Ramos histórico usa exclusivamente la fecha consultada', async () => {

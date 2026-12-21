@@ -175,6 +175,13 @@ app.get('/api/inventory/summary/:farmId/:year/:month', auth.requireRole('posthar
 
 async function inventoryHistoryView(farm, year, month, date) {
   const captures = await db.getInventoryCaptures(farm.id, farm.code, year, month, date);
+  // Older versions saved dated full worksheets before cell captures existed.
+  // An exact dated snapshot is evidence for this date; a monthly sheet or a
+  // snapshot from another date is not.
+  const dated = await db.getInventorySnapshot(farm.id, year, month, date);
+  if (dated.saved && date !== db.inventoryEntryDate()) {
+    return { ...dated, hasEntries: true, fullSnapshot: true, entryDateOnly: false };
+  }
   const byKey = new Map(captures.map(({ key, data }) => [key, data]));
   // Granel and guarde retain all 31 flower-day columns as of the selected
   // inventory date. Ramos remains a daily capture.
