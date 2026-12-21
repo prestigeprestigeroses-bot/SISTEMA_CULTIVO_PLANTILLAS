@@ -174,48 +174,16 @@ app.get('/api/inventory/summary/:farmId/:year/:month', auth.requireRole('posthar
 }));
 
 async function inventoryHistoryView(farm, year, month, date) {
-  // The live worksheet can change after the first autosave of the day.
-  // Always read it for today, independently of the selected flower column.
-  if (date === db.inventoryEntryDate()) {
-    const entries = await db.getFarmInventories(farm.id, farm.code, year, month);
-    const inventories = [];
-    for (const entry of entries) {
-      const template = inventoryTemplate(entry.key, farm.code);
-      const data = { ...entry.data };
-      if (entry.key === 'p1' && farm.code === 'F1') {
-        data.processed = await db.getP1RamosDaily(new Date(), date);
-      }
-      const summary = inventoryMonthSummary(template, data, year, month, { currentRamos: entry.key === 'p1' });
-      inventories.push({ key: entry.key, data, sections: summary.sections, stems: summary.stems });
-    }
-    return { farmId: Number(farm.id), year, month, snapshotDate: date, recordedDate: date,
-      saved: true, hasEntries: true, fullSnapshot: true, inventories,
-      totalStems: inventories.reduce((sum, item) => sum + item.stems, 0) };
-  }
-
-  const dated = await db.getInventorySnapshot(farm.id, year, month, date);
-  if (dated.saved) return { ...dated, hasEntries: true, fullSnapshot: true };
-
-  // Older installations may have a dated Ramos record without a full snapshot.
-  // Keep available monthly sheets accessible, with their provenance identified.
-  const monthly = (await db.getFarmInventories(farm.id, farm.code, year, month)).filter((entry) => entry.saved);
-  const ramos = farm.code === 'F1' ? await db.getP1RamosHistory(date) : null;
-  if (monthly.length || ramos !== null) {
-    const keys = new Set(monthly.map((entry) => entry.key));
-    if (ramos !== null) keys.add('p1');
-    const inventories = [...keys].map((key) => {
-      const data = { ...(monthly.find((entry) => entry.key === key)?.data || { bulk: {}, guard: {} }) };
-      if (key === 'p1' && ramos !== null) data.processed = ramos;
-      const summary = inventoryMonthSummary(inventoryTemplate(key, farm.code), data, year, month,
-        { currentRamos: key === 'p1', processedDay: key === 'p1' && ramos === null ? Number(date.slice(-2)) : undefined });
-      return { key, data, sections: summary.sections, stems: summary.stems };
-    });
-    return { farmId: Number(farm.id), year, month, snapshotDate: date, recordedDate: null,
-      saved: true, hasEntries: ramos !== null, fullSnapshot: false, monthlyFallback: true,
-      inventories, totalStems: inventories.reduce((sum, item) => sum + item.stems, 0) };
-  }
-  return { farmId: Number(farm.id), year, month, snapshotDate: date, recordedDate: null,
-    saved: false, hasEntries: false, fullSnapshot: false, inventories: [], totalStems: null };
+  const captures = await db.getInventoryCaptures(farm.id, farm.code, year, month, date);
+  const byKey = new Map(captures.map(({ key, data }) => [key, data]));
+  const inventories = Object.entries(templates).filter(([, template]) => template.farmCode === farm.code).map(([key]) => {
+    const data = byKey.get(key) || { processed: {}, bulk: {}, guard: {} };
+    const summary = inventoryMonthSummary(inventoryTemplate(key, farm.code), data, year, month);
+    return { key, data, sections: summary.sections, stems: summary.stems };
+  });
+  return { farmId: Number(farm.id), year, month, snapshotDate: date, recordedDate: date,
+    saved: true, hasEntries: captures.length > 0, fullSnapshot: false, entryDateOnly: true,
+    inventories, totalStems: inventories.reduce((sum, item) => sum + item.stems, 0) };
 }
 app.get('/api/inventory/snapshot/:farmId/:year/:month/:date', auth.requireRole('postharvest', 'viewer'), asyncRoute(async (req, res) => {
   const farm = await farmById(validateFarmId(req.params.farmId));

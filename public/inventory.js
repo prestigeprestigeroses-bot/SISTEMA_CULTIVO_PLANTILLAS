@@ -124,7 +124,11 @@
       })) } : null;
       renderMetrics();
       ui.farmTotal.textContent = result.totalStems === null ? '—' : format(result.totalStems);
-      ui.farmBreakdown.textContent = !result.saved
+      ui.farmBreakdown.textContent = result.entryDateOnly
+        ? (result.hasEntries ? `Cambios registrados el ${selectedDate}.\n${sectionBreakdown(result.inventories.map((item) => ({
+          ...item, label: model.templates.find((template) => template.key === item.key)?.label || item.key
+        })), null)}` : 'Sin ingresos registrados en esta fecha. La planilla mensual se conserva.')
+        : !result.saved
         ? 'No hay copia completa guardada para esta fecha de inventario.'
         : result.monthlyFallback
         ? `Datos históricos disponibles. Ramos usa el registro fechado cuando existe; los demás datos pueden proceder de la planilla mensual.\n${sectionBreakdown(result.inventories.map((item) => ({

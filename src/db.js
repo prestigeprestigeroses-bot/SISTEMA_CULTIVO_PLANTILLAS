@@ -434,8 +434,8 @@ async function saveInventory(farmId, templateKey, template, year, month, input, 
     const existing = memory.inventoryMonths.get(key) || blankInventory();
     const changed = Object.fromEntries(Object.entries(data).filter(([section]) => Object.hasOwn(input, section)));
     const stored = { ...existing, ...changed };
-    if (capture) recordMemoryCapture(farmId, templateKey, year, month, snapshotDate, flowerDay
-      ? flowerDayCapture(stored, sections || Object.keys(input), flowerDay, existing) : inventoryChanges(existing, stored));
+    if (capture) recordMemoryCapture(farmId, templateKey, year, month, snapshotDate,
+      inventoryChanges(existing, stored, sections || Object.keys(input)));
     memory.inventoryMonths.set(key, JSON.parse(JSON.stringify(stored)));
     const saved = new Map();
     for (const [inventoryKey] of Object.entries(templates)) {
@@ -456,8 +456,8 @@ async function saveInventory(farmId, templateKey, template, year, month, input, 
       const existing = rows[0]?.payload || blankInventory();
       const stored = template.sections ? { ...existing, ...data } :
         { ...existing, ...Object.fromEntries(Object.entries(data).filter(([section]) => Object.hasOwn(input, section))) };
-      if (capture) await recordCapture(client, farmId, templateKey, year, month, snapshotDate, flowerDay
-        ? flowerDayCapture(stored, sections || Object.keys(input), flowerDay, existing) : inventoryChanges(existing, stored));
+      if (capture) await recordCapture(client, farmId, templateKey, year, month, snapshotDate,
+        inventoryChanges(existing, stored, sections || Object.keys(input)));
       await client.query(`
         INSERT INTO monthly_inventories (farm_id, template_key, inventory_year, inventory_month, payload)
         VALUES ($1, $2, $3, $4, $5::jsonb)
