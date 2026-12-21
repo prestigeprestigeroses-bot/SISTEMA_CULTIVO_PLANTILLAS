@@ -72,7 +72,8 @@
           else stems += count * column.stems;
         }
       } else {
-        units = amount(section, row, period().day);
+        // Granel y guarde muestran el inventario de los 31 días de flor.
+        for (let day = 1; day <= 31; day += 1) units += amount(section, row, day);
         if (item.stemsPerBunch === null) unweighted = units;
         else stems = units * item.stemsPerBunch;
         if (section === 'bulk') {
@@ -299,6 +300,8 @@
     ui.editor.querySelectorAll('[data-all-fn]').forEach((element) => { element.textContent = format(result.totals.fnStems); });
     ui.editor.querySelectorAll('[data-col-total]').forEach((element) => { element.textContent = format(model.template.processed.varieties.reduce((sum, _, row) => sum + amount('processed', row, element.dataset.colTotal), 0)); });
     ui.editor.querySelectorAll('[data-day-total]').forEach((element) => { element.textContent = format(model.template[model.section].reduce((sum, item, row) => sum + (item.retired ? 0 : amount(model.section, row, Number(element.dataset.dayTotal))), 0)); });
+    const monthView = ui.editor.querySelector('.inventory-month-view');
+    if (monthView) monthView.outerHTML = mobileMonthEditor();
   }
 
   async function loadTemplate() {
