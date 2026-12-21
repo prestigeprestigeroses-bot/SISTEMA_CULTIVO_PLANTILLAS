@@ -78,7 +78,7 @@ test('la consulta recupera los ingresos de la fecha sin arrastrarlos al día sig
   assert.equal(later.fullSnapshot, false);
 });
 
-test('una planilla mensual sin ingresos fechados no se atribuye a otra fecha', async () => {
+test('una planilla mensual sin copia fechada se ofrece solo como referencia', async () => {
   await db.saveInventory(2, 'p2', inventoryTemplate('p2', 'F2'), 2086, 11,
     { bulk: { '0:28': 3 } }, new Date('2086-12-01T15:00:00Z'), { capture: false });
   const route = app._router.stack.find((layer) =>
@@ -88,7 +88,8 @@ test('una planilla mensual sin ingresos fechados no se atribuye a otra fecha', a
   await route({ params: { farmId: '2', year: '2086', month: '11', date: '2086-11-13' } },
     res, (error) => { throw error; });
   assert.equal(res.value.totalStems, 0);
-  assert.equal(res.value.entryDateOnly, true);
+  assert.equal(res.value.referenceStems, 3 * inventoryTemplate('p2', 'F2').bulk[0].stemsPerBunch);
+  assert.equal(res.value.monthlyFallback, true);
   assert.equal(res.value.fullSnapshot, false);
 });
 
@@ -135,9 +136,10 @@ test('granel, guarde y flor que amanece conservan sus 31 días al consultar sin 
   const p1 = res.value.inventories.find((item) => item.key === 'p1');
   const fromP2 = res.value.inventories.find((item) => item.key === 'p1_p2');
   assert.equal(res.value.totalStems, 0);
-  assert.equal(p1.sections.bulk.stems, 0);
-  assert.equal(p1.sections.guard.stems, 0);
-  assert.equal(fromP2.sections.bulk.stems, 0);
+  assert.equal(res.value.monthlyFallback, true);
+  assert.equal(p1.sections.bulk.stems, 5 * inventoryTemplate('p1', 'F1').bulk[0].stemsPerBunch);
+  assert.equal(p1.sections.guard.stems, 4 * inventoryTemplate('p1', 'F1').guard[0].stemsPerBunch);
+  assert.equal(fromP2.sections.bulk.stems, 2 * inventoryTemplate('p1_p2', 'F1').bulk[0].stemsPerBunch);
 });
 
 test('recupera la planilla completa de una fecha histórica con capturas parciales', async () => {

@@ -123,7 +123,8 @@
         ...item, label: model.templates.find((template) => template.key === item.key)?.label || item.key
       })) } : null;
       renderMetrics();
-      ui.farmTotal.textContent = result.totalStems === null ? '—' : format(result.totalStems);
+      ui.farmTotal.textContent = result.monthlyFallback ? `Referencia mensual: ${format(result.referenceStems)}`
+        : result.totalStems === null ? '—' : format(result.totalStems);
       ui.farmBreakdown.textContent = result.entryDateOnly
         ? (result.hasEntries ? `Cambios registrados el ${selectedDate}.\n${sectionBreakdown(result.inventories.map((item) => ({
           ...item, label: model.templates.find((template) => template.key === item.key)?.label || item.key
@@ -133,7 +134,7 @@
         : !result.saved
         ? 'No hay copia completa guardada para esta fecha de inventario.'
         : result.monthlyFallback
-        ? `Datos históricos disponibles. Ramos usa el registro fechado cuando existe; los demás datos pueden proceder de la planilla mensual.\n${sectionBreakdown(result.inventories.map((item) => ({
+        ? `No hay copia fechada para este día. Se muestra la planilla mensual disponible como referencia; no confirma el saldo de esa fecha.\n${sectionBreakdown(result.inventories.map((item) => ({
           ...item, label: model.templates.find((template) => template.key === item.key)?.label || item.key
         })), null)}`
         : result.fullSnapshot
@@ -288,7 +289,7 @@
     const historyNote = model.historical && model.snapshot?.entryDateOnly
       ? '<p class="inventory-history-note">Se muestra el saldo de granel, guarde y flor que amanece de los 31 días. Ramos corresponde a la fecha roja. Solo lectura.</p>'
       : model.historical ? `<p class="inventory-history-note">${model.snapshot?.monthlyFallback
-      ? 'Planilla mensual histórica disponible. No se conoce la fecha exacta de ingreso de estas casillas. El total de ingresos de la fecha roja permanece en cero.'
+      ? 'Planilla mensual de referencia. No hay copia fechada que confirme estos valores para la fecha seleccionada.'
       : model.snapshot?.legacySnapshot
       ? 'Copia histórica guardada en esa fecha; puede incluir registros anteriores.'
       : `Ingresos registrados el ${escapeHtml(model.date)}.`} Solo lectura.</p>` : '';

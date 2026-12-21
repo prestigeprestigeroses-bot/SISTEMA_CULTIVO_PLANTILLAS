@@ -182,6 +182,27 @@ async function inventoryHistoryView(farm, year, month, date) {
   if (dated.saved && date !== db.inventoryEntryDate()) {
     return { ...dated, hasEntries: true, fullSnapshot: true, entryDateOnly: false };
   }
+  if (!captures.length && !dated.saved && date !== db.inventoryEntryDate()) {
+    // Legacy installations may only have a monthly worksheet. Expose it as
+    // reference without attributing its contents to the requested date.
+    const monthly = (await db.getFarmInventories(farm.id, farm.code, year, month))
+      .filter((item) => item.saved);
+    const dailyRamos = farm.code === 'F1' ? await db.getP1RamosHistory(date) : null;
+    if (monthly.length || dailyRamos !== null) {
+      const keys = new Set(monthly.map((item) => item.key));
+      if (dailyRamos !== null) keys.add('p1');
+      const inventories = [...keys].map((key) => {
+        const data = { ...(monthly.find((item) => item.key === key)?.data || { bulk: {}, guard: {} }) };
+        if (key === 'p1') data.processed = dailyRamos || {};
+        const summary = inventoryMonthSummary(inventoryTemplate(key, farm.code), data, year, month,
+          { currentRamos: key === 'p1' });
+        return { key, data, sections: summary.sections, stems: summary.stems };
+      });
+      return { farmId: Number(farm.id), year, month, snapshotDate: date, recordedDate: null,
+        saved: true, hasEntries: false, fullSnapshot: false, monthlyFallback: true,
+        inventories, totalStems: 0, referenceStems: inventories.reduce((sum, item) => sum + item.stems, 0) };
+    }
+  }
   const byKey = new Map(captures.map(({ key, data }) => [key, data]));
   // Granel and guarde retain all 31 flower-day columns as of the selected
   // inventory date. Ramos remains a daily capture.
