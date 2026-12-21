@@ -127,7 +127,7 @@
       ui.farmBreakdown.textContent = result.entryDateOnly
         ? (result.hasEntries ? `Cambios registrados el ${selectedDate}.\n${sectionBreakdown(result.inventories.map((item) => ({
           ...item, label: model.templates.find((template) => template.key === item.key)?.label || item.key
-        })), null)}` : `Sin ingresos nuevos en esta fecha. Se conservan los saldos de guarde y flor que amanece.\n${sectionBreakdown(result.inventories.map((item) => ({
+        })), null)}` : `Sin ingresos nuevos en esta fecha. Total 0; la planilla mensual se conserva.\n${sectionBreakdown(result.inventories.map((item) => ({
           ...item, label: model.templates.find((template) => template.key === item.key)?.label || item.key
         })), null)}`)
         : !result.saved
@@ -285,7 +285,9 @@
       return;
     }
     const result = summary();
-    const historyNote = model.historical ? `<p class="inventory-history-note">${model.snapshot?.monthlyFallback
+    const historyNote = model.historical && model.snapshot?.entryDateOnly
+      ? '<p class="inventory-history-note">Se muestra el saldo de granel, guarde y flor que amanece de los 31 días. Ramos corresponde a la fecha roja. Solo lectura.</p>'
+      : model.historical ? `<p class="inventory-history-note">${model.snapshot?.monthlyFallback
       ? 'Planilla mensual histórica disponible. No se conoce la fecha exacta de ingreso de estas casillas. El total de ingresos de la fecha roja permanece en cero.'
       : model.snapshot?.legacySnapshot
       ? 'Copia histórica guardada en esa fecha; puede incluir registros anteriores.'

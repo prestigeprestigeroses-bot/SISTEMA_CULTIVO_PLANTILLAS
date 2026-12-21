@@ -109,6 +109,7 @@ async function saveP1RamosDaily(input, instant = new Date(), flowerDay = Number(
 }
 
 function recordMemoryCapture(farmId, key, year, month, date, changes) {
+  if (!Object.keys(changes).length) return;
   const id = `${farmId}:${key}:${year}:${month}:${date}`;
   memory.inventoryCaptures.set(id, { ...(memory.inventoryCaptures.get(id) || {}), ...changes });
 }

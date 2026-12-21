@@ -176,24 +176,26 @@ app.get('/api/inventory/summary/:farmId/:year/:month', auth.requireRole('posthar
 async function inventoryHistoryView(farm, year, month, date) {
   const captures = await db.getInventoryCaptures(farm.id, farm.code, year, month, date);
   const byKey = new Map(captures.map(({ key, data }) => [key, data]));
-  // Guarde and the separate P1 "Flor que amanece de P2" retain their
-  // worksheet balances across dates. Never carry Ramos or ordinary granel here.
+  // Granel and guarde retain all 31 flower-day columns as of the selected
+  // inventory date. Ramos remains a daily capture.
   const prior = await db.getInventorySnapshot(farm.id, year, month, date, { prior: true });
   const liveEntries = date === db.inventoryEntryDate()
     ? await db.getFarmInventories(farm.id, farm.code, year, month) : [];
   const inventories = Object.entries(templates).filter(([, template]) => template.farmCode === farm.code).map(([key]) => {
     const captured = byKey.get(key) || { processed: {}, bulk: {}, guard: {} };
     const previous = prior.inventories?.find((item) => item.key === key)?.data;
-    const retained = liveEntries.find((item) => item.key === key)?.data || previous;
+    const retained = captures.length
+      ? liveEntries.find((item) => item.key === key)?.data || previous
+      : null;
     const data = { ...captured,
       guard: retained?.guard || captured.guard,
-      ...(key === 'p1_p2' ? { bulk: retained?.bulk || captured.bulk } : {}) };
+      bulk: retained?.bulk || captured.bulk };
     const summary = inventoryMonthSummary(inventoryTemplate(key, farm.code), data, year, month);
     return { key, data, sections: summary.sections, stems: summary.stems };
   });
   return { farmId: Number(farm.id), year, month, snapshotDate: date, recordedDate: date,
     saved: true, hasEntries: captures.length > 0, fullSnapshot: false, entryDateOnly: true,
-    inventories, totalStems: inventories.reduce((sum, item) => sum + item.stems, 0) };
+    inventories, totalStems: captures.length ? inventories.reduce((sum, item) => sum + item.stems, 0) : 0 };
 }
 app.get('/api/inventory/snapshot/:farmId/:year/:month/:date', auth.requireRole('postharvest', 'viewer'), asyncRoute(async (req, res) => {
   const farm = await farmById(validateFarmId(req.params.farmId));
