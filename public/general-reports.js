@@ -245,7 +245,7 @@
   function renderIndicators(farmCode) {
     return `<details class="reports-individual reports-indicators" data-indicator-farm="${farmCode}" ${indicatorsOpen.has(farmCode) ? 'open' : ''}>
       <summary>Indicadores de productividad · ${farmCode === 'F1' ? 'P1' : 'P2'}</summary>
-      <p>Por variedad y bloque, según el rango y los filtros seleccionados. Productividad = plantas ÷ producción en tallos.</p>
+      <p>Por variedad y bloque, según el rango y los filtros seleccionados. Productividad = producción en tallos ÷ número de plantas.</p>
       <div class="reports-table-wrap"><table class="reports-table"><thead><tr><th>Variedad</th><th>Bloque</th>
       <th>Plantas</th><th>Producción (tallos)</th><th>Productividad</th></tr></thead><tbody></tbody>
       <tfoot><tr><th colspan="2">Total</th><td data-indicator-total="plants">—</td><td data-indicator-total="production">—</td><td data-indicator-total="ratio">—</td></tr></tfoot></table></div></details>`;
@@ -265,13 +265,13 @@
       production += stems;
       return `<tr><th>${escape(row.dataset.capacityVariety)}</th><td>${escape(row.dataset.capacityBlock)}</td>
         <td>${count === null ? '—' : format(count)}</td><td>${format(stems)}</td>
-        <td>${count !== null && stems > 0 ? decimal(count / stems, 4) : '—'}</td></tr>`;
+        <td>${count > 0 ? decimal(stems / count, 4) : '—'}</td></tr>`;
     });
     panel.querySelector('tbody').innerHTML = rows.join('') || '<tr><td colspan="5">Sin datos con estos filtros.</td></tr>';
     panel.querySelector('[data-indicator-total="plants"]').textContent = knownPlants ? format(plants) : '—';
     panel.querySelector('[data-indicator-total="production"]').textContent = format(production);
     panel.querySelector('[data-indicator-total="ratio"]').textContent =
-      knownPlants === rows.length && knownPlants > 0 && production > 0 ? decimal(plants / production, 4) : '—';
+      knownPlants === rows.length && plants > 0 ? decimal(production / plants, 4) : '—';
   }
 
   function renderBunches(item) {
