@@ -236,8 +236,8 @@
       <td data-general-total="beds">—</td><td data-general-total="area">—</td><td></td></tr></tfoot></table></div>
       <p class="reports-general-note">El total general usa todas las plantas y camas registradas de esta finca, sin aplicar los filtros de producción.</p>
       <div class="reports-land-summary" aria-live="polite">
-        <div><span>Hectáreas totales</span><strong data-land-total="hectares">—</strong></div>
-        <div><span>Plantas por hectárea</span><strong data-land-total="plantsPerHectare">—</strong></div>
+        <div><span>Hectáreas de la tabla · área m² / 10.000</span><strong data-land-total="hectares">—</strong></div>
+        <div><span>Plantas por hectárea · plantas / hectáreas</span><strong data-land-total="plantsPerHectare">—</strong></div>
       </div>`;
   }
 
@@ -502,14 +502,14 @@
       if (Number.isInteger(row.beds)) { generalBeds += row.beds; generalBedRows += 1; }
     }
     const generalArea = generalBeds * 47.6;
-    const hectares = generalArea / 10000;
+    const hectares = area / 10000;
     table.querySelector('[data-general-total="plants"]').textContent = generalPlantRows ? format(generalPlants) : '—';
     table.querySelector('[data-general-total="beds"]').textContent = generalBedRows ? format(generalBeds) : '—';
     table.querySelector('[data-general-total="area"]').textContent = generalBedRows ? decimal(generalArea, 1) : '—';
     const summary = table.closest('.external-farm');
-    summary.querySelector('[data-land-total="hectares"]').textContent = generalBedRows ? decimal(hectares, 4) : '—';
+    summary.querySelector('[data-land-total="hectares"]').textContent = bedRows && !invalidBeds ? decimal(hectares, 4) : '—';
     summary.querySelector('[data-land-total="plantsPerHectare"]').textContent =
-      generalPlantRows && hectares > 0 ? decimal(generalPlants / hectares, 0) : '—';
+      plantRows && !invalidPlants && bedRows && !invalidBeds && hectares > 0 ? decimal(plants / hectares, 0) : '—';
   }
   field('reportsResults').addEventListener('input', (event) => {
     const input = event.target.closest('.reports-capacity-input');
