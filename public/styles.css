@@ -238,6 +238,10 @@ body.role-viewer #saveButton, body.role-viewer #saveSheetButton, body.role-viewe
 .reports-pivot tfoot td:nth-last-child(-n+4), .farm-f2 .reports-pivot tfoot td:nth-last-child(-n+4) { color: #172a18; background: #f2ff3d; }
 .reports-general-note { margin: 9px 0 0; color: var(--muted); font-size: 11px; }
 .reports-land-summary { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 10px; }
+.reports-help { display: inline-flex; align-items: center; justify-content: center; width: 15px; height: 15px; padding: 0; margin-left: 2px; border: 1px solid currentColor; border-radius: 50%; background: transparent; color: inherit; font: 700 10px/1 sans-serif; vertical-align: middle; cursor: pointer; }
+.reports-help-dialog { max-width: min(360px, 90vw); padding: 18px; border: 1px solid var(--line); border-radius: 12px; color: var(--forest-900); }
+.reports-help-dialog::backdrop { background: #142d2355; }
+.reports-help-dialog h3 { margin: 0; }
 .reports-land-summary > div { min-width: 180px; padding: 10px 14px; border: 1px solid #bfceb9; border-radius: 9px; background: #edf5e8; }
 .reports-land-summary span { display: block; color: var(--forest-800); font-size: 11px; font-weight: 800; text-transform: uppercase; }
 .reports-land-summary strong { display: block; margin-top: 3px; color: var(--forest-900); font-size: 21px; }

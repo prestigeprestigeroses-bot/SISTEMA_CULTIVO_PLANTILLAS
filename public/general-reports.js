@@ -175,6 +175,32 @@
     return months;
   }
 
+  const calculationHelp = {
+    plants: ['# Plantas', 'Cantidad de plantas ingresada para cada variedad y bloque.'],
+    production: ['Producción', 'Suma de tallos registrados en el rango y filtros seleccionados.'],
+    coefficient: ['Coef. mes', 'Producción total ÷ plantas ÷ meses del rango. Ejemplo: 12.000 ÷ 1.000 ÷ 3 = 4.'],
+    beds: ['# Camas', 'Cantidad de camas ingresada manualmente por variedad y bloque.'],
+    area: ['Área m²', 'Camas × 47,6 m². Ejemplo: 10 × 47,6 = 476 m².'],
+    flowers: ['Flor/m²', 'Producción total ÷ área m². Ejemplo: 4.760 ÷ 476 = 10 tallos/m².'],
+    hectares: ['Hectáreas', 'Área total de la tabla ÷ 10.000. Ejemplo: 476 ÷ 10.000 = 0,0476 ha.'],
+    density: ['Plantas por hectárea', 'Total de plantas ÷ hectáreas. Ejemplo: 1.000 ÷ 0,0476 ≈ 21.008 plantas/ha.'],
+    productivity: ['Productividad', 'Producción en tallos ÷ número de plantas. Ejemplo: 4.760 ÷ 1.000 = 4,76 tallos por planta.'],
+  };
+  const helpButton = (key) => `<button type="button" class="reports-help" data-calculation-help="${key}" aria-label="Cómo se calcula ${escape(calculationHelp[key][0])}" title="Ver explicación">?</button>`;
+  const helpDialog = document.createElement('dialog');
+  helpDialog.className = 'reports-help-dialog';
+  helpDialog.innerHTML = '<h3></h3><p></p><button type="button" class="button secondary">Cerrar</button>';
+  document.body.append(helpDialog);
+  helpDialog.querySelector('button').addEventListener('click', () => helpDialog.close());
+  field('reportsResults').addEventListener('click', (event) => {
+    const button = event.target.closest('[data-calculation-help]');
+    const help = button && calculationHelp[button.dataset.calculationHelp];
+    if (!help) return;
+    helpDialog.querySelector('h3').textContent = help[0];
+    helpDialog.querySelector('p').textContent = help[1];
+    helpDialog.showModal();
+  });
+
   function renderPivot(item, months) {
     const groups = new Map();
     const monthTotals = Object.fromEntries(months.map((month) => [month, 0]));
@@ -226,7 +252,7 @@
     return `<h4>Producción mensual por variedad y bloque</h4>
       <p class="reports-capacity-hint">${months.length} ${months.length === 1 ? 'mes' : 'meses'} para el coeficiente · 47,6 m² por cama · Plantas y camas se guardan al salir de la casilla.</p>
       <div class="reports-table-wrap reports-pivot-wrap"><table class="reports-table reports-pivot" data-capacity-farm="${item.farmCode}" data-total-production="${item.stems}" data-months="${months.length}"><thead><tr>
-      <th>Variedad</th><th>Bloque</th><th># Plantas</th>${monthHeaders}<th>Total</th><th>Coef. mes</th><th># Camas</th><th>Área m²</th><th>Flor/m²</th></tr></thead>
+      <th>Variedad</th><th>Bloque</th><th># Plantas ${helpButton('plants')}</th>${monthHeaders}<th>Total ${helpButton('production')}</th><th>Coef. mes ${helpButton('coefficient')}</th><th># Camas ${helpButton('beds')}</th><th>Área m² ${helpButton('area')}</th><th>Flor/m² ${helpButton('flowers')}</th></tr></thead>
       <tbody>${body || `<tr><td colspan="${months.length + 8}">No hay registros con estos filtros.</td></tr>`}</tbody>
       <tfoot><tr><th>Total</th><td></td><td data-capacity-total="plants">—</td>${cells(monthTotals)}
       <td>${format(item.stems)}</td><td data-capacity-total="coefficient">—</td>
@@ -237,8 +263,8 @@
       <td data-general-total="beds">—</td><td data-general-total="area">—</td><td></td></tr></tfoot></table></div>
       <p class="reports-general-note">El total general usa todas las plantas y camas registradas de esta finca, sin aplicar los filtros de producción.</p>
       <div class="reports-land-summary" aria-live="polite">
-        <div><span>Hectáreas de la tabla · área m² / 10.000</span><strong data-land-total="hectares">—</strong></div>
-        <div><span>Plantas por hectárea · plantas / hectáreas</span><strong data-land-total="plantsPerHectare">—</strong></div>
+        <div><span>Hectáreas ${helpButton('hectares')}</span><strong data-land-total="hectares">—</strong></div>
+        <div><span>Plantas por hectárea ${helpButton('density')}</span><strong data-land-total="plantsPerHectare">—</strong></div>
       </div>`;
   }
 
@@ -247,7 +273,7 @@
       <summary>Indicadores de productividad · ${farmCode === 'F1' ? 'P1' : 'P2'}</summary>
       <p>Por variedad y bloque, según el rango y los filtros seleccionados. Productividad = producción en tallos ÷ número de plantas.</p>
       <div class="reports-table-wrap"><table class="reports-table"><thead><tr><th>Variedad</th><th>Bloque</th>
-      <th>Plantas</th><th>Producción (tallos)</th><th>Productividad</th></tr></thead><tbody></tbody>
+      <th>Plantas ${helpButton('plants')}</th><th>Producción (tallos) ${helpButton('production')}</th><th>Productividad ${helpButton('productivity')}</th></tr></thead><tbody></tbody>
       <tfoot><tr><th colspan="2">Total</th><td data-indicator-total="plants">—</td><td data-indicator-total="production">—</td><td data-indicator-total="ratio">—</td></tr></tfoot></table></div></details>`;
   }
 
