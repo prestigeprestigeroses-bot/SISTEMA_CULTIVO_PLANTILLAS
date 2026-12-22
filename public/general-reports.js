@@ -27,6 +27,7 @@
   const selectedVarieties = new Set();
   const individualOpen = new Set();
   const bunchesOpen = new Set();
+  const indicatorsOpen = new Set();
   const bunchesForm = new Map();
   const capacityByKey = new Map();
   const capacitySaveQueues = new Map();
@@ -241,6 +242,38 @@
       </div>`;
   }
 
+  function renderIndicators(farmCode) {
+    return `<details class="reports-individual reports-indicators" data-indicator-farm="${farmCode}" ${indicatorsOpen.has(farmCode) ? 'open' : ''}>
+      <summary>Indicadores de productividad · ${farmCode === 'F1' ? 'P1' : 'P2'}</summary>
+      <p>Por variedad y bloque, según el rango y los filtros seleccionados. Productividad = plantas ÷ producción en tallos.</p>
+      <div class="reports-table-wrap"><table class="reports-table"><thead><tr><th>Variedad</th><th>Bloque</th>
+      <th>Plantas</th><th>Producción (tallos)</th><th>Productividad</th></tr></thead><tbody></tbody>
+      <tfoot><tr><th colspan="2">Total</th><td data-indicator-total="plants">—</td><td data-indicator-total="production">—</td><td data-indicator-total="ratio">—</td></tr></tfoot></table></div></details>`;
+  }
+
+  function updateIndicators(pivot) {
+    const panel = pivot.closest('.external-farm')?.querySelector('.reports-indicators');
+    if (!panel) return;
+    let plants = 0;
+    let production = 0;
+    let knownPlants = 0;
+    const rows = [...pivot.querySelectorAll('tbody .reports-pivot-block')].map((row) => {
+      const input = row.querySelector('[data-capacity-field="plants"]');
+      const count = input.value !== '' && input.validity.valid ? Number(input.value) : null;
+      const stems = Number(row.dataset.total);
+      if (count !== null) { plants += count; knownPlants += 1; }
+      production += stems;
+      return `<tr><th>${escape(row.dataset.capacityVariety)}</th><td>${escape(row.dataset.capacityBlock)}</td>
+        <td>${count === null ? '—' : format(count)}</td><td>${format(stems)}</td>
+        <td>${count !== null && stems > 0 ? decimal(count / stems, 4) : '—'}</td></tr>`;
+    });
+    panel.querySelector('tbody').innerHTML = rows.join('') || '<tr><td colspan="5">Sin datos con estos filtros.</td></tr>';
+    panel.querySelector('[data-indicator-total="plants"]').textContent = knownPlants ? format(plants) : '—';
+    panel.querySelector('[data-indicator-total="production"]').textContent = format(production);
+    panel.querySelector('[data-indicator-total="ratio"]').textContent =
+      knownPlants === rows.length && knownPlants > 0 && production > 0 ? decimal(plants / production, 4) : '—';
+  }
+
   function renderBunches(item) {
     const compare = (a, b) => String(a ?? '').localeCompare(String(b ?? ''), 'es', { numeric: true });
     const rows = [...(item.bunches || [])].sort((a, b) =>
@@ -277,6 +310,7 @@
     return `<article class="external-farm farm-${item.farmCode.toLowerCase()}"><h3>${title} · ${format(item.stems)} tallos · ${format(item.records)} registros</h3>
       <div class="external-stages">${stages}</div>
       ${renderPivot(item, months)}
+      ${renderIndicators(item.farmCode)}
       ${renderBunches(item)}
       <details class="reports-individual" data-farm="${item.farmCode}" ${individualOpen.has(item.farmCode) ? 'open' : ''}>
         <summary>Ver registros individuales (${format(item.records)})</summary>
@@ -295,6 +329,12 @@
     const months = monthsInRange(report.filters.from, report.filters.to);
     field('reportsResults').innerHTML = report.results.map((item) => renderFarm(item, months)).join('');
     field('reportsResults').querySelectorAll('.reports-pivot').forEach(updateCapacityTotals);
+    field('reportsResults').querySelectorAll('.reports-indicators').forEach((panel) => {
+      panel.addEventListener('toggle', () => {
+        if (panel.open) indicatorsOpen.add(panel.dataset.indicatorFarm);
+        else indicatorsOpen.delete(panel.dataset.indicatorFarm);
+      });
+    });
     const bindBunches = (details) => {
       details.querySelector('.reports-bunches-form').addEventListener('change', (event) => {
         const farm = details.dataset.bunchesFarm;
@@ -455,6 +495,7 @@
       (plants === null || Number.isInteger(plants)) && (beds === null || Number.isInteger(beds)) };
   }
   function updateCapacityTotals(table) {
+    updateIndicators(table);
     const rows = [...table.querySelectorAll('tbody tr.reports-pivot-block')];
     const generalRows = new Map([...capacityByKey.entries()]
       .filter(([, row]) => row.farmCode === table.dataset.capacityFarm));
