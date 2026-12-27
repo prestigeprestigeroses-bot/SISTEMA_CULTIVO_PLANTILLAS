@@ -1251,3 +1251,23 @@ async function initialize() {
 }
 
 initialize();
+
+const viewerSidebarClose = document.querySelector('#viewerSidebarClose');
+const viewerSidebarOpen = document.querySelector('#viewerSidebarOpen');
+function setViewerSidebar(collapsed) {
+  document.body.classList.toggle('viewer-sidebar-collapsed', collapsed);
+  viewerSidebarOpen.setAttribute('aria-expanded', String(!collapsed));
+  try { localStorage.setItem('viewerSidebarCollapsed', String(collapsed)); } catch {}
+}
+try { setViewerSidebar(localStorage.getItem('viewerSidebarCollapsed') === 'true'); } catch {}
+viewerSidebarClose.addEventListener('click', () => {
+  document.body.classList.remove('viewer-mobile-menu-open');
+  setViewerSidebar(true);
+});
+viewerSidebarOpen.addEventListener('click', () => {
+  if (matchMedia('(max-width: 900px)').matches) document.body.classList.add('viewer-mobile-menu-open');
+  else setViewerSidebar(false);
+});
+document.querySelector('.sidebar nav').addEventListener('click', () => {
+  document.body.classList.remove('viewer-mobile-menu-open');
+});

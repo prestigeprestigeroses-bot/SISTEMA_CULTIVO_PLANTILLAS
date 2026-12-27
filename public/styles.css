@@ -74,6 +74,19 @@ button, input, select { font: inherit; }
 button { cursor: pointer; }
 
 .app-shell { display: grid; grid-template-columns: 228px minmax(0, 1fr); min-height: 100vh; }
+.viewer-sidebar-toggle, .viewer-sidebar-open { display: none; border: 1px solid var(--line); border-radius: 8px; cursor: pointer; }
+.role-viewer .viewer-sidebar-toggle { display: block; align-self: flex-end; margin-bottom: 8px; padding: 3px 9px; color: white; background: #ffffff20; font-size: 20px; }
+.role-viewer.viewer-sidebar-collapsed .sidebar { display: none; }
+.role-viewer.viewer-sidebar-collapsed .app-shell { grid-template-columns: minmax(0, 1fr); }
+.role-viewer.viewer-sidebar-collapsed main { grid-column: 1; }
+.role-viewer.viewer-sidebar-collapsed .viewer-sidebar-open { display: block; padding: 7px 12px; color: var(--forest-800); background: white; }
+.reports-farm-heading { padding: 10px 14px; border-radius: 8px; background: #d7ebca; color: #214b30 !important; }
+.farm-f2 .reports-farm-heading { background: #cce3f8; color: #174a7b !important; }
+.reports-farm-stats { display: flex; gap: 10px; margin: 10px 0; }
+.reports-farm-stats > div { min-width: 120px; padding: 9px 12px; border: 1px solid var(--line); border-radius: 8px; }
+.reports-farm-stats span, .reports-farm-stats strong { display: block; }
+.reports-farm-stats span { font-size: 11px; font-weight: 700; }
+.reports-farm-stats strong { font-size: 20px; }
 .sidebar {
   position: fixed; inset: 0 auto 0 0; width: 228px; z-index: 10;
   display: flex; flex-direction: column; padding: 31px 18px 22px;
@@ -603,6 +616,10 @@ body.capture-open .view.active { animation: none; }
 @media (max-width: 900px) {
   .app-shell { display: block; }
   .sidebar { display: none; }
+  .role-viewer .viewer-sidebar-open { display: block; padding: 7px 10px; color: var(--forest-800); background: white; }
+  .role-viewer.viewer-mobile-menu-open .sidebar { display: flex; width: min(228px, 85vw); z-index: 20; box-shadow: 4px 0 20px #0003; }
+  .role-viewer.viewer-mobile-menu-open .viewer-sidebar-toggle { display: block; }
+  .role-viewer.viewer-sidebar-collapsed .viewer-sidebar-open { display: block; }
   main { width: 100%; }
   .topbar { height: 64px; padding: 0 16px; }
   .mobile-brand { display: grid; place-items: center; width: 34px; height: 34px; border: 0; border-radius: 10px; color: #fff; background: var(--forest-900); font-family: Manrope, sans-serif; font-weight: 800; }

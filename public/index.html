@@ -32,6 +32,7 @@
     </section>
     <div class="app-shell">
       <aside class="sidebar">
+        <button id="viewerSidebarClose" class="viewer-sidebar-toggle" type="button" aria-label="Ocultar menú lateral">‹</button>
         <div class="brand">
           <div class="brand-mark" aria-hidden="true">
             <svg viewBox="0 0 48 48" fill="none">
@@ -89,6 +90,7 @@
 
       <main>
         <header class="topbar">
+          <button id="viewerSidebarOpen" class="viewer-sidebar-open" type="button" aria-label="Mostrar menú lateral">☰</button>
           <button class="mobile-brand" aria-label="Ir a proyección">F<span>·</span></button>
           <div class="farm-switcher">
             <label for="farmSelect">Finca activa</label>
@@ -336,8 +338,6 @@
                 <article><span>Tallos P2</span><strong id="reportsP2">0</strong></article>
               </div>
               <section class="reports-source">
-                <h2>Datos de las bases P1 y P2</h2>
-                <p>Consulta de solo lectura de <code>registros</code>. Los re-registros quedan fuera de los resultados y totales. Los tallos se desglosan por etapa.</p>
                 <div id="reportsResults"></div>
                 <div id="reportsPagination" class="reports-pagination" hidden><button class="button secondary" id="reportsPrevious" type="button">← Anterior</button><span id="reportsPage"></span><button class="button secondary" id="reportsNext" type="button">Siguiente →</button></div>
               </section>

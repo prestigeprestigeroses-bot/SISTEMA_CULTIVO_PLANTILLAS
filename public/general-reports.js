@@ -327,14 +327,15 @@
     const title = item.farmCode === 'F1' ? 'P1' : 'P2';
     if (!item.configured) return `<article class="external-farm"><h3>${title}</h3><p>Falta EXTERNAL_${title}_DATABASE_URL en el servicio web de Railway.</p></article>`;
     if (item.error || item.skipped) return `<article class="external-farm"><h3>${title}</h3><p>${escape(item.error || item.message)}</p></article>`;
-    const stages = item.stages.length ? item.stages.map((stage) =>
-      `<span>${escape(stage.stage)}: ${format(stage.stems)} tallos (${format(stage.records)} registros)</span>`).join('') : 'Sin registros';
     const farmColumns = item.farmCode === 'F1' ? [...columns, ['solicitud_escaneo', 'Solicitud de escaneo']] : columns;
     const rows = item.rows.length ? item.rows.map((row) => `<tr>${farmColumns.map(([key]) =>
       `<td>${escape(key === 'tallos' ? format(row[key]) : key === 'es_reregistro' ? (row[key] ? 'Sí' : 'No') : row[key])}</td>`).join('')}</tr>`).join('')
       : `<tr><td colspan="${farmColumns.length}">No hay registros con estos filtros.</td></tr>`;
-    return `<article class="external-farm farm-${item.farmCode.toLowerCase()}"><h3>${title} · ${format(item.stems)} tallos · ${format(item.records)} registros</h3>
-      <div class="external-stages">${stages}</div>
+    return `<article class="external-farm farm-${item.farmCode.toLowerCase()}"><h3 class="reports-farm-heading">Finca ${title}</h3>
+      <div class="reports-farm-stats"><div><span>Tabacos</span><strong>${format(item.records)}</strong></div><div><span>Tallos totales</span><strong>${format(item.stems)}</strong></div></div>
+      <details class="reports-individual reports-farm-report"><summary>Informe de finca · ${title}</summary>
+        <button type="button" class="button secondary" data-export-farm="${item.farmCode}">Descargar informe Excel</button>
+        ${renderFarmBreakdown(item)}</details>
       ${renderPivot(item, months)}
       ${renderIndicators(item.farmCode)}
       ${renderBunches(item)}
@@ -343,6 +344,28 @@
         <div class="reports-table-wrap"><table class="reports-table"><thead><tr>${farmColumns.map(([, label]) =>
           `<th>${label}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div>
       </details></article>`;
+  }
+
+  function exportFarmReport(item, filters) {
+    if (!item) return;
+    const params = new URLSearchParams({ from: filters.from, to: filters.to, farm: item.farmCode,
+      block: field('reportsBlock').value, stage: field('reportsStage').value, form: field('reportsForm').value,
+      field: field('reportsField').value, search: field('reportsSearch').value,
+      varietyGroup: ['red', 'color'].includes(varietyMode) ? varietyMode : '' });
+    if (varietyMode === 'custom') selectedVarieties.forEach((variety) => params.append('varieties', variety));
+    window.location.href = `/api/general-reports/external-excel?${params}`;
+  }
+
+  function renderFarmBreakdown(item) {
+    const blocks = new Map(), varieties = new Map();
+    for (const row of item.monthly || []) {
+      blocks.set(row.block, (blocks.get(row.block) || 0) + row.stems);
+      varieties.set(row.variety, (varieties.get(row.variety) || 0) + row.stems);
+    }
+    const table = (title, entries) => `<h4>${title}</h4><div class="reports-table-wrap"><table class="reports-table"><thead><tr><th>${title}</th><th>Tallos</th></tr></thead><tbody>
+      ${[...entries].sort(([a], [b]) => a.localeCompare(b, 'es', { numeric: true })).map(([name, stems]) => `<tr><td>${escape(name)}</td><td>${format(stems)}</td></tr>`).join('')}
+      </tbody><tfoot><tr><th>Total</th><td>${format(item.stems)}</td></tr></tfoot></table></div>`;
+    return table('Total por bloque', blocks) + table('Total por variedad', varieties);
   }
 
   function render(report) {
@@ -354,6 +377,9 @@
     field('reportsP2').textContent = displayTotal(result.F2);
     const months = monthsInRange(report.filters.from, report.filters.to);
     field('reportsResults').innerHTML = report.results.map((item) => renderFarm(item, months)).join('');
+    field('reportsResults').querySelectorAll('[data-export-farm]').forEach((button) => {
+      button.addEventListener('click', () => exportFarmReport(result[button.dataset.exportFarm], report.filters));
+    });
     field('reportsResults').querySelectorAll('.reports-pivot').forEach(updateCapacityTotals);
     field('reportsResults').querySelectorAll('.reports-indicators').forEach((panel) => {
       panel.addEventListener('toggle', () => {

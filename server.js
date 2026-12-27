@@ -12,6 +12,7 @@ const { buildFieldWorkbook, buildInventoryWorkbook, buildFarmInventoryWorkbook }
 const { createAuth } = require('./src/auth');
 const { createReportsAuth } = require('./src/reports-auth');
 const { createExternalProduction, validateExternalFilters } = require('./src/external-production');
+const { buildExternalFarmWorkbook } = require('./src/external-report-excel');
 
 const app = express();
 const port = Number(process.env.PORT) || 3000;
@@ -120,6 +121,15 @@ app.post('/api/general-reports/lock', auth.requireRole('viewer'), reportsAuth.lo
 app.get('/api/general-reports/external-production', auth.requireRole('viewer'), reportsAuth.requireUnlocked, asyncRoute(async (req, res) => {
   const filters = validateExternalFilters(req.query);
   res.json(await externalProduction.report(filters));
+}));
+app.get('/api/general-reports/external-excel', auth.requireRole('viewer'), reportsAuth.requireUnlocked, asyncRoute(async (req, res) => {
+  const filters = validateExternalFilters(req.query);
+  if (!filters.farm) return res.status(400).json({ error: 'Selecciona una finca' });
+  const report = await externalProduction.report(filters);
+  const item = report.results[0];
+  if (!item.configured || item.error || item.skipped) return res.status(503).json({ error: item.error || 'Base no disponible' });
+  const buffer = await buildExternalFarmWorkbook(item, filters);
+  sendWorkbook(res, buffer, `Informe_${filters.farm}_${filters.from}_${filters.to}.xlsx`);
 }));
 app.get('/api/general-reports/capacity', auth.requireRole('viewer'), reportsAuth.requireUnlocked, asyncRoute(async (_req, res) => {
   const [p1, p2] = await Promise.all([db.getReportCapacity('F1'), db.getReportCapacity('F2')]);
