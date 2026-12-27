@@ -263,8 +263,10 @@
       <td data-general-total="beds">—</td><td data-general-total="area">—</td><td></td></tr></tfoot></table></div>
       <p class="reports-general-note">El total general usa todas las plantas y camas registradas de esta finca, sin aplicar los filtros de producción.</p>
       <div class="reports-land-summary" aria-live="polite">
-        <div><span>Hectáreas ${helpButton('hectares')}</span><strong data-land-total="hectares">—</strong></div>
-        <div><span>Plantas por hectárea ${helpButton('density')}</span><strong data-land-total="plantsPerHectare">—</strong></div>
+        <div><span>Hectáreas de la tabla ${helpButton('hectares')}</span><strong data-land-total="hectares">—</strong></div>
+        <div><span>Plantas por hectárea de la tabla ${helpButton('density')}</span><strong data-land-total="plantsPerHectare">—</strong></div>
+        <div class="reports-land-general"><span>Hectáreas totales de finca · sin filtros</span><strong data-land-total="generalHectares">—</strong></div>
+        <div class="reports-land-general"><span>Plantas por hectárea de finca · sin filtros</span><strong data-land-total="generalDensity">—</strong></div>
       </div>`;
   }
 
@@ -603,6 +605,11 @@
     summary.querySelector('[data-land-total="hectares"]').textContent = bedRows && !invalidBeds ? decimal(hectares, 4) : '—';
     summary.querySelector('[data-land-total="plantsPerHectare"]').textContent =
       plantRows && !invalidPlants && bedRows && !invalidBeds && hectares > 0 ? decimal(plants / hectares, 0) : '—';
+    const generalHectares = generalArea / 10000;
+    summary.querySelector('[data-land-total="generalHectares"]').textContent =
+      generalBedRows ? decimal(generalHectares, 4) : '—';
+    summary.querySelector('[data-land-total="generalDensity"]').textContent =
+      generalPlantRows && generalHectares > 0 ? decimal(generalPlants / generalHectares, 0) : '—';
   }
   field('reportsResults').addEventListener('input', (event) => {
     const input = event.target.closest('.reports-capacity-input');
