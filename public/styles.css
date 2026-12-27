@@ -707,7 +707,7 @@ body.capture-open .view.active { animation: none; }
   .mobile-record { min-height: 43px; border-bottom: 1px solid #dfe6df; background: #fff; }
   .mobile-record > * { display: flex; align-items: center; min-width: 0; padding: 2px; border-right: 1px solid #e1e6e1; }
   .mobile-record .mobile-block { justify-content: center; padding: 1px; background: var(--leaf-pale); color: var(--forest-800); font-size: 10px; font-weight: 800; }
-  .mobile-variety { overflow-wrap: anywhere; font-size: 18px; line-height: 1.16; font-weight: 800; }
+  .mobile-variety { overflow-wrap: anywhere; font-size: 17px; line-height: 1.16; font-weight: 800; }
   .mobile-variety.red-variety { color: #ba2e35; }
   .mobile-projected { background: var(--day-projection); }
   .mobile-actual { background: var(--day-real); }
