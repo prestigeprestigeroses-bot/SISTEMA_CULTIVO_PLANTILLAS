@@ -382,6 +382,7 @@ h1 { margin: 5px 0 5px; color: var(--forest-950); font-size: clamp(28px, 3vw, 38
 .projection-table th.arrangements-head { min-width: 100px; background: var(--arrangements-header); }
 .projection-table td.identity-cell { position: sticky; left: 0; z-index: 1; width: 76px; min-width: 76px; background: #fff; }
 .projection-table td.variety-cell { position: sticky; left: 76px; z-index: 1; min-width: 145px; background: #fff; box-shadow: 5px 0 9px rgba(30,48,37,.04); }
+.projection-table .variety-cell .fixed-variety, .projection-table .variety-cell .variety-input { font-size: 14px; font-weight: 800; }
 .projection-table input { width: 100%; min-width: 62px; height: 39px; padding: 0 8px; border: 0; outline: none; color: var(--ink); background: transparent; font-size: 12px; }
 .projection-table td.value-cell:focus-within { box-shadow: inset 0 0 0 2px var(--forest-700); }
 .projection-table td.projected-cell { background: var(--day-projection); }
@@ -706,7 +707,7 @@ body.capture-open .view.active { animation: none; }
   .mobile-record { min-height: 43px; border-bottom: 1px solid #dfe6df; background: #fff; }
   .mobile-record > * { display: flex; align-items: center; min-width: 0; padding: 2px; border-right: 1px solid #e1e6e1; }
   .mobile-record .mobile-block { justify-content: center; padding: 1px; background: var(--leaf-pale); color: var(--forest-800); font-size: 10px; font-weight: 800; }
-  .mobile-variety { overflow-wrap: anywhere; font-size: 10px; line-height: 1.13; }
+  .mobile-variety { overflow-wrap: anywhere; font-size: 18px; line-height: 1.16; font-weight: 800; }
   .mobile-variety.red-variety { color: #ba2e35; }
   .mobile-projected { background: var(--day-projection); }
   .mobile-actual { background: var(--day-real); }
