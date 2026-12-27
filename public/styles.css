@@ -693,8 +693,8 @@ body.capture-open .view.active { animation: none; }
   .mobile-days button.today.active, .field-day-tabs button.today.active { outline: 2px solid #16492e; }
   .mobile-days button.active:not(.today), .field-day-tabs button.active:not(.today) { border-color: #1e5d9a; color: #fff; background: #2875bd; outline: 2px solid #174a80; outline-offset: -2px; }
   .mobile-sheet-scroll { width: 100%; overflow-x: auto; margin-top: 8px; border: 1px solid #d8dfd9; border-radius: 8px; }
-  .mobile-sheet { min-width: 545px; }
-  .mobile-grid-head, .mobile-record, .mobile-summary { display: grid; grid-template-columns: 34px minmax(100px, 1fr) 88px 88px 78px 78px 65px; align-items: stretch; }
+  .mobile-sheet { min-width: 555px; }
+  .mobile-grid-head, .mobile-record, .mobile-summary { display: grid; grid-template-columns: 44px minmax(100px, 1fr) 88px 88px 78px 78px 65px; align-items: stretch; }
   .mobile-grid-head { position: sticky; top: 0; z-index: 4; min-height: 33px; background: var(--leaf-pale); }
   .mobile-grid-head span { display: flex; align-items: center; justify-content: center; padding: 3px 1px; border-right: 1px solid #d0d9d1; font-size: 8px; line-height: 1.1; font-weight: 800; text-align: center; }
   .mobile-grid-head span:nth-child(3) { background: var(--day-projection); }
@@ -706,7 +706,7 @@ body.capture-open .view.active { animation: none; }
   .mobile-production { padding: 7px 9px; color: #fff; background: var(--forest-800); font-size: 11px; font-weight: 800; }
   .mobile-record { min-height: 43px; border-bottom: 1px solid #dfe6df; background: #fff; }
   .mobile-record > * { display: flex; align-items: center; min-width: 0; padding: 2px; border-right: 1px solid #e1e6e1; }
-  .mobile-record .mobile-block { justify-content: center; padding: 1px; background: var(--leaf-pale); color: var(--forest-800); font-size: 10px; font-weight: 800; }
+  .mobile-record .mobile-block { justify-content: center; padding: 1px; background: var(--leaf-pale); color: var(--forest-800); font-size: 14px; font-weight: 800; }
   .mobile-variety { overflow-wrap: anywhere; font-size: 17px; line-height: 1.16; font-weight: 800; }
   .mobile-variety.red-variety { color: #ba2e35; }
   .mobile-projected { background: var(--day-projection); }
