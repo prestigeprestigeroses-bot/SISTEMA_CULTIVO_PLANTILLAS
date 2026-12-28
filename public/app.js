@@ -1274,7 +1274,7 @@ async function loadConsultInventoryTotals() {
       <strong>Finca ${farm.farmCode === 'F1' ? 'P1' : 'P2'}</strong>
       <div><span>Rojo · Freedom</span><b>${farm.referenceOnly ? '—' : formatNumber(farm.red)}</b></div>
       <div><span>Color</span><b>${farm.referenceOnly ? '—' : formatNumber(farm.color)}</b></div>
-      <small>${farm.referenceOnly ? 'Sin copia fechada' : 'Tallos totales: ' + formatNumber(farm.stems)}</small></article>`).join('');
+      <small>${farm.referenceOnly ? 'Sin copia fechada' : 'Total tallos sin ramos: ' + formatNumber(farm.stems) + ' · Inventario ramos: ' + formatNumber(farm.ramos) + ' tallos'}</small></article>`).join('');
   } catch (error) {
     if (requestId === consultInventoryRequest) consultInventoryFarms.textContent = error.message;
   }

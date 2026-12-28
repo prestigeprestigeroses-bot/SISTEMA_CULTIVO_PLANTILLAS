@@ -14,6 +14,21 @@ const assert = require('node:assert/strict');
 const { templates, inventoryTemplate, blankInventory, inventoryDays, carryInventoryToNewMonth, normalizeInventory, inventorySummary, inventoryMonthSummary } = require('../src/inventory');
 const db = require('../src/db');
 
+test('el resumen de finca separa ramos del total rojo y color', () => {
+  const { inventoryFarmTotals } = require('../src/inventory');
+  const result = inventoryFarmTotals([
+    { key: 'p1', data: { processed: { '1:0:B': 10 }, bulk: { '0:1': 2 }, guard: {} } },
+    { key: 'p1_p2', data: { bulk: { '0:2': 1 } } },
+  ], 'F1', 2026, 12);
+  assert.equal(result.ramos, 60);
+  assert.equal(result.red, 50 + inventoryTemplate('p1_p2', 'F1').bulk[0].stemsPerBunch);
+  assert.equal(result.stems, result.red + result.color);
+  assert.equal(result.color, 0);
+  const p2 = inventoryFarmTotals([{ key: 'p2', data: { bulk: { '0:1': 2 }, guard: {} } }], 'F2', 2026, 12);
+  assert.equal(p2.ramos, 0);
+  assert.equal(p2.stems, p2.red + p2.color);
+});
+
 test('P1 y P2 admiten 31 posiciones en todos los meses', () => {
   const p1 = inventoryTemplate('p1', 'F1');
   const transfer = inventoryTemplate('p1_p2', 'F1');

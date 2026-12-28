@@ -121,7 +121,8 @@
         <b>${farm.farmCode === 'F1' ? 'P1' : 'P2'}</b>
         <span class="inventory-red-total">Rojo · Freedom <strong>${farm.referenceOnly ? '—' : format(farm.red)}</strong></span>
         <span>Color <strong>${farm.referenceOnly ? '—' : format(farm.color)}</strong></span>
-        <span>Total tallos <strong>${farm.referenceOnly ? '—' : format(farm.stems)}</strong></span>
+        <span>Total sin ramos <strong>${farm.referenceOnly ? '—' : format(farm.stems)}</strong></span>
+        <span>Inventario ramos <strong>${farm.referenceOnly ? '—' : format(farm.ramos)}</strong></span>
       </article>`).join('');
     } catch (error) {
       if (request === farmTotalsRequest && date === model.date) ui.bothFarms.textContent = `No se pudo cargar el resumen P1 y P2: ${error.message}`;

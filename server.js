@@ -6,7 +6,7 @@ const db = require('./src/db');
 const { buildProjectionWorkbook } = require('./src/excel');
 const { assertWeek, isoWeekStart } = require('./src/week');
 const { derivedFieldData } = require('./src/field-data');
-const { templates, inventoryTemplate, normalizeInventory, inventorySummary, inventoryMonthSummary } = require('./src/inventory');
+const { templates, inventoryTemplate, normalizeInventory, inventorySummary, inventoryMonthSummary, inventoryFarmTotals } = require('./src/inventory');
 const { selectFlowerDay } = require('./src/inventory-capture');
 const { buildFieldWorkbook, buildInventoryWorkbook, buildFarmInventoryWorkbook } = require('./src/reports');
 const { createAuth } = require('./src/auth');
@@ -243,18 +243,8 @@ app.get('/api/inventory/farm-totals/:date', auth.requireRole('postharvest', 'vie
   const farms = await db.getFarms();
   const totals = await Promise.all(farms.filter((farm) => ['F1', 'F2'].includes(farm.code)).map(async (farm) => {
     const view = await inventoryHistoryView(farm, year, month, date);
-    let red = 0, color = 0;
-    if (!view.monthlyFallback && view.totalStems > 0) {
-      for (const entry of view.inventories) {
-        const summary = inventoryMonthSummary(inventoryTemplate(entry.key, farm.code), entry.data, year, month,
-          { currentRamos: entry.key === 'p1' });
-        for (const row of summary.varieties) {
-          if (String(row.name).trim().toUpperCase().split(' ')[0] === 'FREEDOM') red += row.stems;
-          else color += row.stems;
-        }
-      }
-    }
-    return { farmCode: farm.code, red, color, stems: red + color, referenceOnly: Boolean(view.monthlyFallback) };
+    const totals = inventoryFarmTotals(!view.monthlyFallback && view.totalStems > 0 ? view.inventories : [], farm.code, year, month);
+    return { farmCode: farm.code, ...totals, referenceOnly: Boolean(view.monthlyFallback) };
   }));
   res.json({ date, farms: totals });
 }));
