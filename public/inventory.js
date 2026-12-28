@@ -124,7 +124,7 @@
           <span>Color <strong>${farm.referenceOnly ? '—' : format(farm.color)}</strong></span>
           <span>Total sin ramos <strong>${farm.referenceOnly ? '—' : format(farm.stems)}</strong></span>
         </div>
-        <details data-farm="${farm.farmCode}" ${expanded.has(farm.farmCode) ? 'open' : ''}><summary>Ramos · ${farm.referenceOnly ? '—' : format(farm.ramos)} tallos</summary>
+        <details data-farm="${farm.farmCode}" ${expanded.has(farm.farmCode) ? 'open' : ''}><summary>Ramos proceso c/frío · ${farm.referenceOnly ? '—' : format(farm.ramos)} tallos</summary>
           <div class="inventory-ramos-detail"><span class="inventory-red-total">Rojo <strong>${farm.referenceOnly ? '—' : format(farm.ramosRed)}</strong></span>
           <span>Color <strong>${farm.referenceOnly ? '—' : format(farm.ramosColor)}</strong></span></div>
         </details>
