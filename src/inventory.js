@@ -173,20 +173,22 @@ function inventoryMonthSummary(template, data, year, month, { processedDay, curr
 }
 
 function inventoryFarmTotals(inventories, farmCode, year, month) {
-  let red = 0, color = 0, ramos = 0;
+  let red = 0, color = 0, ramosRed = 0, ramosColor = 0;
   for (const entry of inventories) {
     const summary = inventoryMonthSummary(inventoryTemplate(entry.key, farmCode), entry.data, year, month,
       { currentRamos: entry.key === 'p1' });
-    ramos += summary.sections.processed?.stems || 0;
     for (const [section, rows] of Object.entries(summary.varietiesBySection)) {
-      if (section === 'processed') continue;
       for (const row of rows) {
-        if (String(row.name).trim().toUpperCase().split(/\s+/)[0] === 'FREEDOM') red += row.stems;
+        const isRed = String(row.name).trim().toUpperCase().split(/\s+/)[0] === 'FREEDOM';
+        if (section === 'processed') {
+          if (isRed) ramosRed += row.stems;
+          else ramosColor += row.stems;
+        } else if (isRed) red += row.stems;
         else color += row.stems;
       }
     }
   }
-  return { red, color, stems: red + color, ramos };
+  return { red, color, stems: red + color, ramos: ramosRed + ramosColor, ramosRed, ramosColor };
 }
 
 module.exports = { templates, inventoryTemplate, blankInventory, availableSections, inventoryDays, inventoryCarriesOver, carryInventoryToNewMonth, normalizeInventory, inventorySummary, inventoryMonthSummary, inventoryFarmTotals };

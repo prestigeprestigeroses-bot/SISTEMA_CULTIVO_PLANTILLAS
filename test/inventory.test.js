@@ -17,10 +17,12 @@ const db = require('../src/db');
 test('el resumen de finca separa ramos del total rojo y color', () => {
   const { inventoryFarmTotals } = require('../src/inventory');
   const result = inventoryFarmTotals([
-    { key: 'p1', data: { processed: { '1:0:B': 10 }, bulk: { '0:1': 2 }, guard: {} } },
+    { key: 'p1', data: { processed: { '1:0:B': 10, '1:1:B': 3 }, bulk: { '0:1': 2 }, guard: {} } },
     { key: 'p1_p2', data: { bulk: { '0:2': 1 } } },
   ], 'F1', 2026, 12);
-  assert.equal(result.ramos, 60);
+  assert.equal(result.ramos, 78);
+  assert.equal(result.ramosRed, 60);
+  assert.equal(result.ramosColor, 18);
   assert.equal(result.red, 50 + inventoryTemplate('p1_p2', 'F1').bulk[0].stemsPerBunch);
   assert.equal(result.stems, result.red + result.color);
   assert.equal(result.color, 0);

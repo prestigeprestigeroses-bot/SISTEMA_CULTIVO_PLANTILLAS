@@ -539,7 +539,11 @@ h1 { margin: 5px 0 5px; color: var(--forest-950); font-size: clamp(28px, 3vw, 38
 .inventory-farm-summary strong { margin: 5px 0; color: var(--forest-950); font-size: 28px; }
 .inventory-farm-summary small { color: var(--forest-800); font-size: 12px; line-height: 1.5; white-space: pre-line; }
 .inventory-both-farms { flex: 1 0 100%; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-.inventory-both-farm { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; padding: 8px 12px; border: 1px solid #bdd4ae; border-radius: 8px; background: #e6f1dd; color: #214b30; }
+.inventory-both-farm { display: flex; flex-direction: column; gap: 5px; padding: 8px 12px; border: 1px solid #bdd4ae; border-radius: 8px; background: #e6f1dd; color: #214b30; }
+.inventory-farm-glance, .inventory-ramos-detail { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
+.inventory-both-farm details, .inventory-summary-details { font-size: 12px; }
+.inventory-both-farm summary, .inventory-summary-details summary { cursor: pointer; font-weight: 600; }
+.inventory-ramos-detail { padding: 4px 0 1px 13px; }
 .inventory-both-farm.inventory-both-p2 { background: #e1effb; border-color: #a9c9e5; color: #215781; }
 .inventory-both-farms .inventory-both-farm span { display: inline; color: inherit; font-size: 12px; font-weight: 500; letter-spacing: normal; }
 .inventory-both-farms .inventory-both-farm span.inventory-red-total { color: #a92732; }

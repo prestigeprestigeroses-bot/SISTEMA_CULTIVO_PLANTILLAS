@@ -1272,9 +1272,10 @@ async function loadConsultInventoryTotals() {
     if (requestId !== consultInventoryRequest) return;
     consultInventoryFarms.innerHTML = result.farms.map((farm) => `<article class="consult-inventory-farm ${farm.farmCode === 'F2' ? 'consult-farm-p2' : ''}">
       <strong>Finca ${farm.farmCode === 'F1' ? 'P1' : 'P2'}</strong>
-      <div><span>Rojo · Freedom</span><b>${farm.referenceOnly ? '—' : formatNumber(farm.red)}</b></div>
-      <div><span>Color</span><b>${farm.referenceOnly ? '—' : formatNumber(farm.color)}</b></div>
-      <small>${farm.referenceOnly ? 'Sin copia fechada' : 'Total tallos sin ramos: ' + formatNumber(farm.stems) + ' · Inventario ramos: ' + formatNumber(farm.ramos) + ' tallos'}</small></article>`).join('');
+      <div><span>Rojo sin ramos · Freedom</span><b>${farm.referenceOnly ? '—' : formatNumber(farm.red)}</b></div>
+      <div><span>Color sin ramos</span><b>${farm.referenceOnly ? '—' : formatNumber(farm.color)}</b></div>
+      <small>${farm.referenceOnly ? 'Sin copia fechada' : 'Total tallos sin ramos: ' + formatNumber(farm.stems) + ' · Inventario ramos: ' + formatNumber(farm.ramos) + ' tallos'}</small>
+      ${farm.referenceOnly ? '' : `<small>Ramos rojo: ${formatNumber(farm.ramosRed)} · Ramos color: ${formatNumber(farm.ramosColor)}</small>`}</article>`).join('');
   } catch (error) {
     if (requestId === consultInventoryRequest) consultInventoryFarms.textContent = error.message;
   }

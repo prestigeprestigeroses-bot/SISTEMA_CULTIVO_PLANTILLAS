@@ -113,16 +113,21 @@
   let farmTotalsRequest = 0;
   async function loadBothFarmTotals(date) {
     const request = ++farmTotalsRequest;
-    ui.bothFarms.textContent = 'Cargando P1 y P2…';
+    const expanded = new Set([...ui.bothFarms.querySelectorAll('details[open]')].map((item) => item.dataset.farm));
+    if (!ui.bothFarms.children.length) ui.bothFarms.textContent = 'Cargando P1 y P2…';
     try {
       const result = await api(`/api/inventory/farm-totals/${date}`, { cache: 'no-store' });
       if (request !== farmTotalsRequest || date !== model.date) return;
       ui.bothFarms.innerHTML = result.farms.map((farm) => `<article class="inventory-both-farm ${farm.farmCode === 'F2' ? 'inventory-both-p2' : ''}">
-        <b>${farm.farmCode === 'F1' ? 'P1' : 'P2'}</b>
-        <span class="inventory-red-total">Rojo · Freedom <strong>${farm.referenceOnly ? '—' : format(farm.red)}</strong></span>
-        <span>Color <strong>${farm.referenceOnly ? '—' : format(farm.color)}</strong></span>
-        <span>Total sin ramos <strong>${farm.referenceOnly ? '—' : format(farm.stems)}</strong></span>
-        <span>Inventario ramos <strong>${farm.referenceOnly ? '—' : format(farm.ramos)}</strong></span>
+        <div class="inventory-farm-glance"><b>${farm.farmCode === 'F1' ? 'P1' : 'P2'}</b>
+          <span class="inventory-red-total">Rojo <strong>${farm.referenceOnly ? '—' : format(farm.red)}</strong></span>
+          <span>Color <strong>${farm.referenceOnly ? '—' : format(farm.color)}</strong></span>
+          <span>Total sin ramos <strong>${farm.referenceOnly ? '—' : format(farm.stems)}</strong></span>
+        </div>
+        <details data-farm="${farm.farmCode}" ${expanded.has(farm.farmCode) ? 'open' : ''}><summary>Ramos · ${farm.referenceOnly ? '—' : format(farm.ramos)} tallos</summary>
+          <div class="inventory-ramos-detail"><span class="inventory-red-total">Rojo <strong>${farm.referenceOnly ? '—' : format(farm.ramosRed)}</strong></span>
+          <span>Color <strong>${farm.referenceOnly ? '—' : format(farm.ramosColor)}</strong></span></div>
+        </details>
       </article>`).join('');
     } catch (error) {
       if (request === farmTotalsRequest && date === model.date) ui.bothFarms.textContent = `No se pudo cargar el resumen P1 y P2: ${error.message}`;
@@ -136,7 +141,7 @@
     const selectedDate = model.date;
     void loadBothFarmTotals(selectedDate);
     const selectedDay = period().day;
-    ui.farmTotalCaption.textContent = `TOTAL FINCA · INVENTARIO DEL ${selectedDate} · DÍAS DE FLOR 1–31`;
+    ui.farmTotalCaption.textContent = `TOTAL FINCA CON RAMOS · ${selectedDate}`;
     try {
       const result = await api(`/api/inventory/snapshot/${farmId}/${year}/${month}/${selectedDate}?flowerDay=${selectedDay}`, { cache: 'no-store' });
       if (farmId !== model.farmId || selectedDate !== model.date || selectedDay !== period().day) return;
