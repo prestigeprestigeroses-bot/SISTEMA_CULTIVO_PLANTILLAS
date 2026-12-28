@@ -834,7 +834,7 @@ async function showView(name) {
   document.querySelectorAll('[data-view]').forEach((button) => button.classList.toggle('active', button.dataset.view === name));
   if (name === 'history') await loadHistory();
   if (name === 'inventory') await window.inventoryApp?.show();
-  if (name === 'consultation') renderConsultationTotals();
+  if (name === 'consultation') { renderConsultationTotals(); void loadConsultInventoryTotals(); }
   if (name === 'generalReports') await window.generalReportsApp?.show();
 }
 
@@ -1215,6 +1215,7 @@ async function refreshLiveData() {
     if (state.activeView === 'inventory') tasks.push(window.inventoryApp?.refresh());
     if (state.activeView === 'generalReports') tasks.push(window.generalReportsApp?.refresh());
     if (state.activeView === 'history') tasks.push(refreshHistory());
+    if (state.activeView === 'consultation') tasks.push(loadConsultInventoryTotals());
     await Promise.allSettled(tasks);
   } finally { liveRefreshInFlight = false; }
 }
@@ -1251,6 +1252,34 @@ async function initialize() {
 }
 
 initialize();
+
+const consultInventoryDate = document.querySelector('#consultInventoryDate');
+const consultInventoryFarms = document.querySelector('#consultInventoryFarms');
+let consultInventoryRequest = 0;
+function bogotaInventoryDate() {
+  const parts = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: 'America/Bogota',
+    year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date()).map((part) => [part.type, part.value]));
+  return `${parts.year}-${parts.month}-${parts.day}`;
+}
+consultInventoryDate.value = bogotaInventoryDate();
+consultInventoryDate.max = consultInventoryDate.value;
+async function loadConsultInventoryTotals() {
+  const date = consultInventoryDate.value;
+  if (!date || !window.authApp?.role) return;
+  const requestId = ++consultInventoryRequest;
+  try {
+    const result = await api(`/api/inventory/farm-totals/${date}`, { cache: 'no-store' });
+    if (requestId !== consultInventoryRequest) return;
+    consultInventoryFarms.innerHTML = result.farms.map((farm) => `<article class="consult-inventory-farm ${farm.farmCode === 'F2' ? 'consult-farm-p2' : ''}">
+      <strong>Finca ${farm.farmCode === 'F1' ? 'P1' : 'P2'}</strong>
+      <div><span>Rojo · Freedom</span><b>${farm.referenceOnly ? '—' : formatNumber(farm.red)}</b></div>
+      <div><span>Color</span><b>${farm.referenceOnly ? '—' : formatNumber(farm.color)}</b></div>
+      <small>${farm.referenceOnly ? 'Sin copia fechada' : 'Tallos totales: ' + formatNumber(farm.stems)}</small></article>`).join('');
+  } catch (error) {
+    if (requestId === consultInventoryRequest) consultInventoryFarms.textContent = error.message;
+  }
+}
+consultInventoryDate.addEventListener('change', () => { void loadConsultInventoryTotals(); });
 
 const viewerSidebarClose = document.querySelector('#viewerSidebarClose');
 const viewerSidebarOpen = document.querySelector('#viewerSidebarOpen');

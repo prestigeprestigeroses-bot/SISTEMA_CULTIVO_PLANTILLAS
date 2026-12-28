@@ -16,6 +16,7 @@
     farmTotal: document.querySelector('#inventoryFarmTotal'),
     farmTotalCaption: document.querySelector('#inventoryFarmTotalCaption'),
     farmBreakdown: document.querySelector('#inventoryFarmBreakdown'),
+    bothFarms: document.querySelector('#inventoryBothFarms'),
   };
   const sectionNames = { processed: 'Inventario ramos', bulk: 'Flor a granel', guard: 'Flor de guarde' };
   function sectionBreakdown(inventories, processedDay) {
@@ -109,11 +110,30 @@
     }
   }
 
+  let farmTotalsRequest = 0;
+  async function loadBothFarmTotals(date) {
+    const request = ++farmTotalsRequest;
+    ui.bothFarms.textContent = 'Cargando P1 y P2…';
+    try {
+      const result = await api(`/api/inventory/farm-totals/${date}`, { cache: 'no-store' });
+      if (request !== farmTotalsRequest || date !== model.date) return;
+      ui.bothFarms.innerHTML = result.farms.map((farm) => `<article class="inventory-both-farm ${farm.farmCode === 'F2' ? 'inventory-both-p2' : ''}">
+        <b>${farm.farmCode === 'F1' ? 'P1' : 'P2'}</b>
+        <span class="inventory-red-total">Rojo · Freedom <strong>${farm.referenceOnly ? '—' : format(farm.red)}</strong></span>
+        <span>Color <strong>${farm.referenceOnly ? '—' : format(farm.color)}</strong></span>
+        <span>Total tallos <strong>${farm.referenceOnly ? '—' : format(farm.stems)}</strong></span>
+      </article>`).join('');
+    } catch (error) {
+      if (request === farmTotalsRequest && date === model.date) ui.bothFarms.textContent = `No se pudo cargar el resumen P1 y P2: ${error.message}`;
+    }
+  }
+
   async function loadFarmSummary() {
     if (!model.farmId) return;
     const { year, month } = period();
     const farmId = model.farmId;
     const selectedDate = model.date;
+    void loadBothFarmTotals(selectedDate);
     const selectedDay = period().day;
     ui.farmTotalCaption.textContent = `TOTAL FINCA · INVENTARIO DEL ${selectedDate} · DÍAS DE FLOR 1–31`;
     try {

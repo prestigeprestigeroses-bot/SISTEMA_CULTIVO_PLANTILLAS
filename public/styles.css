@@ -145,6 +145,18 @@ main { grid-column: 2; min-width: 0; }
 .logout-button { min-height: 36px; padding: 0 11px; border: 1px solid var(--line); border-radius: 8px; color: var(--forest-800); background: var(--paper); font-size: 12px; font-weight: 800; }
 body.role-viewer #saveButton, body.role-viewer #saveSheetButton, body.role-viewer .field-save, body.role-viewer #inventorySave, body.role-viewer #entryCard { display: none !important; }
 .consultation-farm { margin-bottom: 16px; padding: 14px 17px; border: 1px solid var(--line); border-radius: 10px; background: var(--leaf-pale); color: var(--forest-800); font-size: 13px; }
+.consult-inventory-totals { margin-bottom: 16px; padding: 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--paper); }
+.consult-inventory-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
+.consult-inventory-heading h2 { margin: 0; font-size: 16px; color: var(--forest-900); }
+.consult-inventory-heading label { font-size: 11px; color: var(--muted); }
+.consult-inventory-heading input { padding: 5px; border: 1px solid var(--line); border-radius: 6px; color: var(--ink); background: white; }
+.consult-inventory-farms { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.consult-inventory-farm { padding: 9px 12px; border: 1px solid #bdd4ae; border-radius: 8px; background: #e6f1dd; color: #214b30; }
+.consult-inventory-farm.consult-farm-p2 { background: #e1effb; border-color: #a9c9e5; color: #215781; }
+.consult-inventory-farm > strong { display: block; font-size: 14px; margin-bottom: 5px; }
+.consult-inventory-farm > div { display: flex; justify-content: space-between; gap: 5px; font-size: 13px; }
+.consult-inventory-farm > div:first-of-type { color: #a92732; }
+.consult-inventory-farm small { display: block; margin-top: 5px; font-size: 11px; }
 .consultation-totals { margin-bottom: 18px; padding: 16px; border: 1px solid var(--line); border-radius: 11px; background: var(--paper); box-shadow: var(--shadow); }
 .consultation-totals-heading { display: flex; align-items: end; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
 .consultation-totals-heading h2 { margin: 0; color: var(--forest-900); font-size: 17px; }
@@ -526,6 +538,13 @@ h1 { margin: 5px 0 5px; color: var(--forest-950); font-size: clamp(28px, 3vw, 38
 .inventory-farm-summary span { color: var(--forest-800); font-size: 10px; font-weight: 800; letter-spacing: .04em; }
 .inventory-farm-summary strong { margin: 5px 0; color: var(--forest-950); font-size: 28px; }
 .inventory-farm-summary small { color: var(--forest-800); font-size: 12px; line-height: 1.5; white-space: pre-line; }
+.inventory-both-farms { flex: 1 0 100%; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.inventory-both-farm { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; padding: 8px 12px; border: 1px solid #bdd4ae; border-radius: 8px; background: #e6f1dd; color: #214b30; }
+.inventory-both-farm.inventory-both-p2 { background: #e1effb; border-color: #a9c9e5; color: #215781; }
+.inventory-both-farms .inventory-both-farm span { display: inline; color: inherit; font-size: 12px; font-weight: 500; letter-spacing: normal; }
+.inventory-both-farms .inventory-both-farm span.inventory-red-total { color: #a92732; }
+.inventory-both-farms .inventory-both-farm strong { display: inline; margin: 0 0 0 3px; color: inherit; font-size: 13px; }
+@media (max-width: 600px) { .inventory-both-farms { grid-template-columns: 1fr; } }
 .inventory-metrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-bottom: 16px; }
 .inventory-metrics article { padding: 14px 17px; border: 1px solid var(--line); border-radius: 10px; background: var(--paper); }
 .inventory-metrics span, .inventory-metrics strong { display: block; }

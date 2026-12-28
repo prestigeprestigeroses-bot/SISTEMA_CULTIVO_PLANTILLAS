@@ -235,6 +235,29 @@ async function inventoryHistoryView(farm, year, month, date) {
     saved: true, hasEntries: captures.length > 0, fullSnapshot: false, entryDateOnly: true,
     inventories, totalStems: captures.length ? inventories.reduce((sum, item) => sum + item.stems, 0) : 0 };
 }
+app.get('/api/inventory/farm-totals/:date', auth.requireRole('postharvest', 'viewer'), asyncRoute(async (req, res) => {
+  const date = req.params.date;
+  const [year, month] = date.split('-').map(Number);
+  validateInventoryPeriod(year, month);
+  validateInventoryDate(date, year, month);
+  const farms = await db.getFarms();
+  const totals = await Promise.all(farms.filter((farm) => ['F1', 'F2'].includes(farm.code)).map(async (farm) => {
+    const view = await inventoryHistoryView(farm, year, month, date);
+    let red = 0, color = 0;
+    if (!view.monthlyFallback && view.totalStems > 0) {
+      for (const entry of view.inventories) {
+        const summary = inventoryMonthSummary(inventoryTemplate(entry.key, farm.code), entry.data, year, month,
+          { currentRamos: entry.key === 'p1' });
+        for (const row of summary.varieties) {
+          if (String(row.name).trim().toUpperCase().split(' ')[0] === 'FREEDOM') red += row.stems;
+          else color += row.stems;
+        }
+      }
+    }
+    return { farmCode: farm.code, red, color, stems: red + color, referenceOnly: Boolean(view.monthlyFallback) };
+  }));
+  res.json({ date, farms: totals });
+}));
 app.get('/api/inventory/snapshot/:farmId/:year/:month/:date', auth.requireRole('postharvest', 'viewer'), asyncRoute(async (req, res) => {
   const farm = await farmById(validateFarmId(req.params.farmId));
   const { year, month } = validateInventoryPeriod(req.params.year, req.params.month);
